@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CheeseChain - Verifica Autenticità</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+</head>
+<body class="bg-light">
+
+    <!-- Header B2C -->
+    <nav class="navbar navbar-dark bg-dark shadow-sm mb-4">
+        <div class="container justify-content-center">
+            <span class="navbar-brand mb-0 h1 fw-bold text-warning">
+                <i class="bi bi-shield-check me-2"></i>CheeseChain
+            </span>
+        </div>
+    </nav>
+
+    <div class="container my-4" style="max-width: 600px;">
+        <!-- Card principale del certificato -->
+        <div class="card shadow border-0 rounded-4">
+            
+            <!-- Badge di conferma autenticità -->
+            <div class="card-header bg-success text-white text-center py-3 rounded-top-4">
+                <i class="bi bi-patch-check-fill display-4 d-block mb-1"></i>
+                <h4 class="mb-0 fw-bold">Prodotto Autentico e Certificato</h4>
+                <small class="opacity-75">Registrato in modo immutabile su Blockchain</small>
+            </div>
+
+            <div class="card-body p-4">
+                <!-- Informazioni del lotto -->
+                <h3 id="nomeProdottoVal" class="fw-bold text-dark mb-1 text-center">Caciotta Stagionata alle Erbe</h3>
+                <p class="text-muted text-center mb-4">
+                    <span class="badge bg-warning text-dark me-1">Lotto <span id="codiceLottoVal">LOTTO-2026-001</span></span>
+                    <span class="badge bg-secondary">DOP Artigianale</span>
+                </p>
+
+                <hr class="my-4">
+
+                <div class="row g-3">
+                    <div class="col-6">
+                        <small class="text-muted d-block">Data di Produzione</small>
+                        <strong id="dataProduzioneVal" class="text-dark fs-6">15 Ottobre 2026</strong>
+                    </div>
+                    <div class="col-6">
+                        <small class="text-muted d-block">Produttore</small>
+                        <strong class="text-dark fs-6">Caseificio Artigianale</strong>
+                    </div>
+                    <div class="col-12">
+                        <small class="text-muted d-block">Origine e Dettagli</small>
+                        <p id="noteVal" class="text-dark mb-0">100% Latte vaccino locale, stagionatura 60 giorni in grotta naturale.</p>
+                    </div>
+                </div>
+
+                <hr class="my-4">
+
+                <!-- Dettagli della Blockchain -->
+                <div class="p-3 bg-light rounded-3 border">
+                    <div class="d-flex align-items-center mb-2">
+                        <i class="bi bi-link-45deg text-warning fs-4 me-2"></i>
+                        <span class="fw-bold text-dark">Dettagli Transazione Blockchain</span>
+                    </div>
+                    <small class="text-muted d-block text-break">
+                        <strong>Hash Transazione:</strong><br>
+                        <code>0x7f8a9b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a</code>
+                    </small>
+                    <small class="text-muted d-block mt-2">
+                        <strong>Stato Immutabile:</strong> <span class="badge bg-success">Verificato su Testnet</span>
+                    </small>
+                </div>
+            </div>
+
+            <div class="card-footer bg-white text-center py-3 border-0 rounded-bottom-4">
+                <small class="text-muted">Certificazione Tracciabilità da <strong>CheeseChain System</strong></small>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

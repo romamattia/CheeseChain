@@ -59,10 +59,28 @@
 			<artifactId>spring-boot-starter-webmvc-test</artifactId>
 			<scope>test</scope>
 		</dependency>
+		<!-- Web3j Core per integrazione Blockchain (Ethereum / EVM) -->
+		<dependency>
+			<groupId>org.web3j</groupId>
+			<artifactId>core</artifactId>
+			<version>4.10.0</version>
+		</dependency>
 	</dependencies>
 
 	<build>
 		<plugins>
+			<plugin>
+				<groupId>org.web3j</groupId>
+				<artifactId>web3j-maven-plugin</artifactId>
+				<version>4.10.0</version>
+				<configuration>
+					<packageName>com.cheesechain.cheesechain.contract</packageName>
+					<sourceDestination>src/main/java</sourceDestination>
+					<soliditySourceFiles>
+						<directory>contracts</directory>
+					</soliditySourceFiles>
+				</configuration>
+			</plugin>
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>

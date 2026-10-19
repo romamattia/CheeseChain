@@ -1,5 +1,5 @@
 # CheeseChain
-Sistema di tracciabilità e autenticità per l'artigianato agroalimentare basato su Blockchain e Java
+Sistema di tracciabilità e autenticità per l'artigianato agroalimentare
 
 Buonasera,
 
@@ -39,7 +39,7 @@ Analizza casi di studio (come il marchio Amul) per certificare l'inefficienza de
 
 **Database (Off-chain)**: PostgreSQL o MySQL per la memorizzazione dei dati anagrafici degli utenti e dei metadati non sensibili.
 
-**Frontend**: HTML/CSS/JavaScript (con framework leggero come Vue.js/React) diviso in due interfacce: una dashboard B2B per il produttore e una web-app B2C mobile-first per il consumatore.
+**Frontend**: HTML/CSS/JavaScript diviso in due interfacce: una dashboard B2B per il produttore e una web-app B2C mobile-first per il consumatore.
 
 ## 3. Elaborazione dell'idea di progetto ("CheeseChain")
 

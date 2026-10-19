@@ -29,15 +29,15 @@ public class LottoService {
     }
 
     public Lotto salvaLotto(Lotto lotto) {
-        // 1. Calcola l'hash SHA-256 dei dati del lotto
+        // 1. Calcola l'hash SHA-256 dei dati identificativi del lotto
         String hashDati = hashService.calcolaHashLotto(lotto);
-        System.out.println(">>> HASH SHA-256 GENERATO: " + hashDati);
+        System.out.println(">>> [HASH SHA-256] Imprenta digitale generata: " + hashDati);
 
-        // 2. Registra l'hash sulla Blockchain (o via mock se in dev)
+        // 2. Registra l'hash sulla Blockchain (reale o simulata)
         String txHash = blockchainService.registraLottoOnChain(lotto.getCodiceLotto(), hashDati);
         lotto.setBlockchainTransactionHash(txHash);
 
-        // 3. Salva l'entita completa su PostgreSQL
+        // 3. Salva l'entita completa nel Database PostgreSQL
         return lottoRepository.save(lotto);
     }
 }

@@ -56,3 +56,42 @@ Analizza casi di studio (come il marchio Amul) per certificare l'inefficienza de
 3. Il sistema restituisce un QR code univoco da stampare sull'etichetta del prodotto fisico.
 
 4. L'acquirente inquadra il QR code e accede a una pagina web che interroga (in sola lettura) la blockchain, verificando matematicamente l'autenticità e la data di produzione.
+
+## 4. Analisi della Concorrenza (Competitive Landscape)
+Il mercato della tracciabilità agroalimentare su blockchain è attualmente dominato da soluzioni di livello Enterprise, che lasciano scoperta la nicchia delle PMI e dei piccoli produttori artigianali.
+
+**Competitor Principale:** IBM Food Trust
+*   **Punti di forza:** Sistema estremamente complesso, adozione da parte della grande distribuzione (es. Carrefour, Walmart), tracciamento multi-livello (dal campo allo scaffale).
+*   **Punti di debolezza (per le PMI):** Costi di licenza mensili proibitivi (si parte da centinaia di dollari/mese), necessità di integrazioni ERP complesse, personale IT dedicato e tempi di onboarding lunghissimi.
+
+**La nostra Unique Selling Proposition (USP) - Il vantaggio di CheeseChain:**
+A differenza dei sistemi Enterprise, CheeseChain si rivolge al mercato dei piccoli produttori (come i caseifici artigianali) offrendo un approccio *Single-Step Notarization*:
+1.  **Zero barriere all'ingresso:** Nessun ERP complesso da configurare, l'interfaccia è una semplice dashboard B2B con due campi essenziali.
+2.  **Focus sul consumatore:** L'obiettivo non è il tracciamento logistico interno, ma la creazione di un rapporto di fiducia diretto B2C (Business-to-Consumer) tramite il QR Code, offrendo un potentissimo strumento di marketing locale contro le frodi alimentari.
+
+## 5. Analisi dei Costi (Cost Structure)
+Essendo CheeseChain progettato come un'applicazione Cloud-Native e Web3, i costi si dividono in due categorie principali:
+
+### Costi Fissi (Infrastruttura Web2)
+*   **Hosting Server Backend (Java/Spring Boot):** Ospitato su piattaforme Cloud come AWS (EC2) o Heroku. Costo stimato: *~20-50 €/mese* per garantire scalabilità.
+*   **Database Relazionale (PostgreSQL):** Per l'archiviazione sicura delle anagrafiche dei produttori e dei metadati dei lotti. Servizio gestito in Cloud (es. AWS RDS). Costo stimato: *~15-30 €/mese*.
+*   **Dominio e Certificati SSL:** Fondamentali per garantire connessioni sicure e la fruibilità dei QR Code (HTTPS). Costo stimato: *~20 €/anno*.
+
+### Costi Variabili (Infrastruttura Web3 - Gas Fees)
+L'interazione con gli Smart Contract richiede il pagamento di commissioni di rete (*Gas Fees*). 
+*   **Fase di Test / POC:** Attualmente il progetto utilizza Ganache (nodo locale) o Testnet pubbliche (es. Sepolia), annullando completamente i costi operativi.
+*   **Fase di Produzione:** Per la messa in opera reale, si prevede l'utilizzo di reti Layer-2 o "Green Blockchain" (es. Polygon o Algorand) che utilizzano meccanismi di consenso Proof-of-Stake (PoS).
+    *   *Stima dei costi:* Su una rete come Polygon, la registrazione di un singolo hash di un lotto costa frazioni di centesimo (es. ~0,001 € a transazione).
+    *   *Impatto:* Tracciando 1000 forme di formaggio al mese, il costo vivo della blockchain sarebbe inferiore a 1 €, garantendo un'altissima sostenibilità economica.
+
+## 6. Modello di Business e Pricing (SaaS)
+CheeseChain è concepito per essere distribuito come un **SaaS (Software as a Service) B2B**. L'obiettivo è sollevare il piccolo produttore agricolo da qualsiasi complessità legata alla gestione dei server, alle chiavi private o all'acquisto diretto di criptovalute per pagare le transazioni.
+
+**Struttura dell'Abbonamento Mensile "Flat":**
+Il modello di business prevede abbonamenti mensili scaglionati in base al volume di lotti che l'azienda intende certificare. Il canone pagato dal cliente assorbe sia i costi fissi (infrastruttura) sia i costi variabili (Gas Fees per la registrazione on-chain).
+
+*   **Piano Base (Small Business) - 29 €/mese:** Fino a 100 registrazioni lotti/mese. Ideale per le micro-imprese (es. il caseificio artigianale caso di studio) che producono lotti specializzati di alta qualità.
+*   **Piano Pro (Medium Business) - 79 €/mese:** Fino a 500 registrazioni lotti/mese, con supporto tecnico prioritario e branding personalizzato della pagina B2C visualizzata dai clienti post-scansione.
+
+Questo modello garantisce flussi di cassa (MRR - Monthly Recurring Revenue) stabili per chi gestisce il software, mantenendo il servizio estremamente accessibile per i clienti finali rispetto alle soluzioni Enterprise.    
+

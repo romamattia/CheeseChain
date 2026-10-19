@@ -84,5 +84,57 @@
 
     <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+    <!-- Script di Integrazione API REST e Generazione QR Code -->
+    <script>
+        document.getElementById('lottoForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            const lottoData = {
+                tipoFormaggio: document.getElementById('nomeProdotto').value,
+                codiceLotto: document.getElementById('codiceLotto').value,
+                dataProduzione: document.getElementById('dataProduzione').value,
+                note: document.getElementById('noteProduzione').value
+            };
+
+            try {
+                const response = await fetch('http://localhost:8080/api/lotti', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(lottoData)
+                });
+
+                if (!response.ok) {
+                    throw new Error('Errore durante la registrazione del lotto');
+                }
+
+                const data = await response.json();
+
+                // URL che il QR code aprira per il consumatore
+                const verifyUrl = `http://localhost:8080/verifica.html?codice=${data.codiceLotto}`;
+                // API gratuita per generare il rendering dell'immagine del QR code
+                const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(verifyUrl)}`;
+
+                const qrContainer = document.getElementById('qrPlaceholder');
+                qrContainer.innerHTML = `
+                    <div class="alert alert-success w-100 mb-3 text-start">
+                        <i class="bi bi-check-circle-fill me-2"></i><strong>Lotto Registrato!</strong><br>
+                        Salvato nel DB e registrato su Blockchain.
+                    </div>
+                    <img src="${qrApiUrl}" alt="QR Code Lotto" class="img-fluid mb-3 border p-2 bg-white rounded shadow-sm">
+                    <div class="w-100 text-start">
+                        <small class="text-muted d-block fw-bold">Hash Transazione Blockchain:</small>
+                        <code class="text-break small d-block bg-white p-2 border rounded mb-3">${data.blockchainTransactionHash}</code>
+                    </div>
+                    <a href="${verifyUrl}" target="_blank" class="btn btn-outline-dark btn-sm w-100 fw-bold">
+                        <i class="bi bi-box-arrow-up-right me-1"></i>Apri Vista Consumatore (B2C)
+                    </a>
+                `;
+            } catch (err) {
+                alert('Errore durante la registrazione: ' + err.message);
+                console.error(err);
+            }
+        });
+    </script>
 </body>
 </html>

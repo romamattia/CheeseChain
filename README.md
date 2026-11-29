@@ -1,97 +1,210 @@
-# CheeseChain
-Sistema di tracciabilità e autenticità per l'artigianato agroalimentare
+# CheeseChain — Piattaforma SaaS di Notarizzazione per l'Artigianato Agroalimentare
 
-Buonasera,
+**Corso di Ingegneria del Software — Gruppo 62 (Macro-tema: Blockchain)**  
+**Autori:** Mattia Roma, Federico Tanzarella  
+**Stato del progetto:** Milestone M3 raggiunta (29 Novembre 2026 — Fine Settimana 8/12)  
+**Case Study:** Applicazione su caseificio artigianale reale
 
-di seguito presentiamo i primi step di analisi e la strutturazione della nostra idea, denominata "CheeseChain". Essendo uno di noi proprietario di un caseificio artigianale, abbiamo deciso di utilizzare l'azienda reale come caso di studio per risolvere il problema concreto della contraffazione e della certificazione di autenticità dei prodotti agroalimentari.
+---
 
-## 1. Ricerca, studio e analisi di paper accademici
+## Indice
+1. [Abstract e Posizionamento](#1-abstract-e-posizionamento)
+2. [Analisi della Concorrenza (Competitive Landscape)](#2-analisi-della-concorrenza-competitive-landscape)
+3. [Architettura, Stack Tecnologico e Sicurezza](#3-architettura-stack-tecnologico-e-sicurezza)
+4. [Flusso Operativo (Workflow End-to-End)](#4-flusso-operativo-workflow-end-to-end)
+5. [Sintesi dei Requisiti di Sistema](#5-sintesi-dei-requisiti-di-sistema)
+6. [Stato dell'Arte e Riferimenti Scientifici](#6-stato-dellarte-e-riferimenti-scientifici)
+7. [Pianificazione (WBS) e Stato di Avanzamento](#7-pianificazione-wbs-e-stato-di-avanzamento)
+8. [Analisi dei Costi, OPEX e Modello di Business SaaS](#8-analisi-dei-costi-opex-e-modello-di-business-saas)
+9. [Struttura del Repository e Avvio Locale](#9-struttura-del-repository-e-avvio-locale)
+10. [Sviluppi Futuri e Scalabilità Architetturale](#10-sviluppi-futuri-e-scalabilità-architetturale)
 
-Abbiamo effettuato un'analisi della letteratura scientifica (tramite Google Scholar, Scopus e MDPI) focalizzandoci sull'applicazione della blockchain nella filiera lattiero-casearia (Dairy Supply Chain). I 5 paper che abbiamo analizzato e da cui stiamo traendo spunto sono:
+---
 
-***"Blockchain-based food supply chain traceability: a case study in the dairy sector"***
+## 1. Abstract e Posizionamento
 
-Il paper analizza come la tracciabilità digitale prevenga le frodi e faciliti il richiamo di lotti. Affronta il cosiddetto "Oracle Problem" e propone un framework basato su codici QR per trasformare i log in un ecosistema sicuro e accessibile al consumatore.
+Le micro-imprese agroalimentari subiscono ingenti danni d'immagine ed economici a causa delle contraffazioni alimentari. I certificati cartacei tradizionali non offrono alcuna garanzia matematica di autenticità, mentre le soluzioni blockchain di livello Enterprise (es. *IBM Food Trust*) presentano costi di licenza, tempi di onboarding e complessità di integrazione ERP proibitivi per le piccole realtà.
 
-***"Traceability Platform Based on Green Blockchain: An Application Case Study in Dairy Supply Chain"***
+**CheeseChain** è una Web App **SaaS (*Software as a Service*) "chiavi in mano"** progettata per i piccoli produttori caseari. A differenza dei complessi sistemi logistici multi-attore, CheeseChain adotta un paradigma di **Notarizzazione a Singolo Passaggio (*Single-Step Notarization*)**:
 
-Uno studio molto vicino al nostro caso reale (formaggio DOP). Dimostra la fattibilità economica dell'uso di una "Green Blockchain" (reti a basso consumo energetico) per abbattere le "Gas Fees" e rendere il sistema accessibile alle piccole e medie imprese casearie.
+* **Valore della Blockchain (*Time-Stamping Trustless*):** sebbene la blockchain non possa validare la veridicità intrinseca del dato al momento dell'inserimento (*garbage in, garbage out*), essa garantisce **immutabilità retroattiva** e marca temporale inalterabile. A differenza di un database centralizzato gestito dal produttore, la dichiarazione del lotto viene cristallizzata al momento esatto della creazione, disincentivando frodi ex-post e offrendo a consumatori ed enti di controllo una prova matematica di inalterabilità storica.
+* **Astrazione Web3 completa:** il casaro opera tramite una semplice dashboard web senza installare wallet browser (es. MetaMask), gestire *seed phrase* o acquistare criptovalute.
 
-***"Blockchain-Enabled Supply Chain platform for Indian Dairy Industry"***
+---
 
-Il documento analizza l'uso degli Smart Contract per garantire la trasparenza del latte e dei derivati, eliminando la necessità di fiducia (sistema trustless). Conferma la validità di far comunicare un server gestionale con contratti intelligenti per automatizzare il registro.
+## 2. Analisi della Concorrenza (Competitive Landscape)
 
-***"Research on the whole chain traceability system of dairy products"***
+| Criterio | Soluzioni Enterprise (es. *IBM Food Trust*) | **CheeseChain (SaaS PMI)** |
+| :--- | :--- | :--- |
+| **Target** | Grande distribuzione organizzata (GDO) e grandi filiere | Micro-imprese, caseifici artigianali e consorzi locali |
+| **Modello operativo** | Tracciabilità logistica multi-livello con integrazione ERP | **Single-Step Notarization** "chiavi in mano" |
+| **Barriere d'ingresso** | Licenze elevate, personale IT dedicato, setup lungo | Zero configurazione IT, dashboard B2B essenziale |
+| **Gestione Blockchain** | Infrastruttura e governance complesse | Astrazione totale Web3 e Gas Fees incluse nel canone |
+| **Focus di valore** | Ottimizzazione logistica B2B | Fiducia diretta B2C tramite QR Code *Tamper-Evident* |
 
-Propone un sistema di tracciabilità basato su una "Consortium Blockchain" per risolvere l'asimmetria delle informazioni. Ci fornisce uno spunto fondamentale per un futuro scale-up del nostro software: passare da una rete pubblica a un consorzio di caseifici locali.
+---
 
-***"Blockchain-based smart dairy supply chain: Catching the digital transformation"***
+## 3. Architettura, Stack Tecnologico e Sicurezza
 
-Analizza casi di studio (come il marchio Amul) per certificare l'inefficienza delle vecchie etichette cartacee. Supporta la nostra scelta architetturale di interfacciarci con reti EVM compatibili tramite librerie standard.
+CheeseChain adotta un'architettura **ibrida Web2/Web3** che separa la gestione operativa dei dati (off-chain) dalla prova crittografica di integrità (on-chain), risolvendo le principali vulnerabilità di sicurezza fisica e digitale.
 
-## 2. Scelta delle Tecnologie e dei Framework
+### Stack Tecnologico
+* **Backend:** **Java** con **Spring Boot** (API REST, logica applicativa, calcolo impronte SHA-256, generazione QR Code).
+* **Database (Off-chain):** **PostgreSQL** (`cheesechain_db`) per l'archiviazione strutturata di anagrafiche, metadati dei lotti, audit log e *Transaction Hash*.
+* **Integrazione Web3:** libreria Java **Web3j** per la comunicazione tra backend e Smart Contract.
+* **Smart Contract:** **Solidity** (`CheeseChain.sol`), compatibile con l'ecosistema **EVM**.
+* **Frontend:** **HTML5 / CSS3 / JavaScript / Bootstrap**, suddiviso in:
+  * **Dashboard B2B** (`dashboard.html`) per il produttore;
+  * **Pagina B2C mobile-first** (`verifica.html`) in sola lettura per il consumatore finale.
+* **Reti Blockchain:**
+  * *Sviluppo locale:* **Ganache** (con fallback Mock per sviluppo rapido dei test).
+  * *Collaudo (Testnet):* **Ethereum Sepolia** o **Polygon Amoy**.
+  * *Produzione (Mainnet):* reti Proof-of-Stake / Layer-2 **EVM-compatibili** a bassissimo costo operativo e alta scalabilità (es. **Polygon PoS Mainnet**, **Arbitrum** o **Base**), in piena coerenza con lo stack Solidity/Web3j.
 
-**Backend**: Sviluppato in Java con il framework Spring Boot. Gestirà l'autenticazione sicura dei produttori, la generazione dei QR Code e l'esposizione delle API REST.
+### Pilastri di Sicurezza (Digitale e Fisica)
+* **Gestione Sicura delle Chiavi (KMS & Custodial Wallets):** per evitare che il provider SaaS detenga una singola chiave privata globale, il sistema prevede un **Key Management System (KMS)** cloud-based con wallet *Custodial* segregati per singolo caseificio (`NFR-S2`).
+* **Principio di Non-Ripudio (2FA):** l'autorizzazione alla firma della transazione via Web3j è subordinata a un'autenticazione a due fattori (**2FA**) da parte del casaro, registrata in un audit log inconfutabile (`NFR-S3`).
+* **Risoluzione dell'*Oracle Problem* (*Tamper-Evident QR Seals*):** per ancorare l'immutabilità digitale al prodotto fisico e impedire la clonazione dell'etichetta su formaggi contraffatti, il QR Code viene applicato su **sigilli olografici distruttibili antieffrazione** a chiusura della confezione (`NFR-S4`). Ogni tentativo di rimozione ne provoca la distruzione irreversibile.
 
-**Integrazione Web3**: Libreria Web3j (in Java), per far comunicare il nostro server backend direttamente con gli Smart Contract.
+---
 
-**Smart Contract**: Scritto in Solidity ed eseguito su una Testnet (es. Ethereum Sepolia o Polygon Mumbai) per la fase di sviluppo.
+## 4. Flusso Operativo (Workflow End-to-End)
 
-**Database (Off-chain)**: PostgreSQL o MySQL per la memorizzazione dei dati anagrafici degli utenti e dei metadati non sensibili.
+1. **Registrazione Lotto (B2B):** il casaro accede alla Dashboard con credenziali protette e 2FA, inserisce i metadati del lotto (codice lotto, tipologia formaggio, data di produzione, quantità, note) e avvia la certificazione.
+2. **Hashing e Notarizzazione Ibrida:** il backend Spring Boot salva i dati in chiaro su **PostgreSQL**, calcola l'impronta crittografica **SHA-256** del lotto e, tramite **Web3j** (utilizzando il wallet segregato nel KMS), invia la transazione allo Smart Contract per registrare l'hash on-chain in modo immutabile, memorizzando il *Transaction Hash*.
+3. **Emissione QR Code *Tamper-Evident*:** il sistema genera un QR Code univoco associato al lotto, scaricabile dal caseificio per la stampa su sigillo antieffrazione.
+4. **Verifica Matematica (B2C):** il consumatore inquadra il sigillo con la fotocamera dello smartphone (senza app dedicate). La pagina `verifica.html` recupera i dati in chiaro dal database relazionale, **ricalcola in tempo reale l'hash SHA-256** e interroga in sola lettura lo Smart Contract per estrarre l'hash originale depositato alla produzione. La certificazione risulta valida solo se i due hash coincidono esattamente, rilevando istantaneamente qualsiasi manomissione del database.
 
-**Frontend**: HTML/CSS/JavaScript diviso in due interfacce: una dashboard B2B per il produttore e una web-app B2C mobile-first per il consumatore.
+---
 
-## 3. Elaborazione dell'idea di progetto ("CheeseChain")
+## 5. Sintesi dei Requisiti di Sistema
 
-**Il Problema**: Le micro-imprese agroalimentari subiscono danni d'immagine a causa delle falsificazioni. I certificati cartacei non offrono garanzie matematiche e le soluzioni blockchain di livello Enterprise (es. IBM Food Trust) sono troppo costose per le piccole realtà.
+La specifica completa è raccolta nel documento `62_Requisiti-Sistema_Roma_CheeseChain.pdf`:
 
-**La Soluzione**: Sviluppare una Web App SaaS (Software as a Service) "chiavi in mano" con un'architettura a singolo passaggio produttivo.
+### Requisiti Funzionali (FR)
+* **Utente (B2B / B2C):**
+  * `FR-U1` — Accesso sicuro B2B alla dashboard riservata.
+  * `FR-U2` — Inserimento dati anagrafici e operativi di un nuovo lotto.
+  * `FR-U3` — Scansione QR Code e visualizzazione pubblica B2C della scheda lotto.
+* **Sistema (Backend / Web3):**
+  * `FR-S1` — Calcolo automatico dell'impronta crittografica SHA-256.
+  * `FR-S2` — Notarizzazione on-chain dell'hash tramite Smart Contract e recupero del *Transaction Hash*.
+  * `FR-S3` — Persistenza off-chain dei metadati del lotto e del riferimento transazione su PostgreSQL.
+  * `FR-S4` — Generazione del QR Code univoco scaricabile per la stampa.
+  * `FR-S5` — Verifica matematica B2C mediante ricalcolo SHA-256 e confronto con l'hash on-chain.
 
-***Flusso Operativo (Workflow)***:
+### Requisiti Non Funzionali (NFR)
+* **Usabilità:** `NFR-U1` (Astrazione Web3 lato B2B), `NFR-U2` (Interfaccia B2C *mobile-first* accessibile da browser standard).
+* **Architettura, Sicurezza e Prestazioni:**
+  * `NFR-S1` — Vincolo stack tecnologico: Java/Spring Boot, PostgreSQL, Web3j, Solidity su rete EVM-compatibile.
+  * `NFR-S2` — KMS con portafogli *Custodial* segregati per caseificio.
+  * `NFR-S3` — Autorizzazione firma transazione subordinata a 2FA (*Non-Ripudio*).
+  * `NFR-S4` — Applicazione dei QR Code su sigilli fisici *Tamper-Evident*.
+  * `NFR-S5` — Rete PoS/L2 EVM-compatibile con tempo di validazione $< 15\text{ s}$ e Gas Fee $\le 0{,}01\text{ €}$ per lotto notarizzato.
 
-1. Il casaro (produttore) accede alla sua Dashboard, compila i dati essenziali del nuovo lotto (es. "Caciotta - Lotto #123") e preme "Certifica".
+---
 
-2. Il backend in Java intercetta la richiesta e tramite Web3j invia una transazione allo Smart Contract, registrando l'hash del lotto in modo immutabile.
+## 6. Stato dell'Arte e Riferimenti Scientifici
 
-3. Il sistema restituisce un QR code univoco da stampare sull'etichetta del prodotto fisico.
+Le scelte progettuali e la roadmap di scalabilità sono supportate dall'analisi di **8 articoli scientifici** (Google Scholar, Scopus, MDPI), dettagliati nel documento di Stato dell'Arte:
 
-4. L'acquirente inquadra il QR code e accede a una pagina web che interroga (in sola lettura) la blockchain, verificando matematicamente l'autenticità e la data di produzione.
+1. **Casino et al. (2021)** — *Blockchain-based food supply chain traceability: a case study in the dairy sector*, International Journal of Production Research. *(Prevenzione frodi, richiamo lotti, Oracle Problem e framework QR).*
+2. **Varavallo et al. (2022)** — *Traceability Platform Based on Green Blockchain: An Application Case Study in Dairy Supply Chain*, Sustainability (MDPI). *(Caso reale Fontina DOP, sostenibilità economica delle Gas Fees per PMI tramite architetture Green Blockchain — Algorand nello studio di riferimento).*
+3. **Khanna et al. (2022)** — *Blockchain-Enabled Supply Chain platform for Indian Dairy Industry: Safety and Traceability*, Foods, 11(17), 2716. *(Architettura a strati e Smart Contract per trasparenza trustless).*
+4. **MATEC Web of Conferences (2022)** — *Research on the whole chain traceability system of dairy products*. *(Consortium Blockchain come modello di scale-up per consorzi locali).*
+5. **All Commerce Journal (2025)** — *Blockchain-based smart dairy supply chain: Catching the digital transformation*. *(Caso Amul, inefficienza delle etichette cartacee, ecosistema EVM).*
+6. **Bosona & Gebresenbet (2023)** — *The Role of Blockchain Technology in Promoting Traceability Systems in Agri-Food Production and Supply Chains*. *(Sensori wireless WSN e IoT per ancoraggio fisico-digitale).*
+7. **Serrano-Torres et al. (2025)** — *Transformation of the Dairy Supply Chain Through Artificial Intelligence: A Systematic Review*, Sustainability, 17(00982). *(Biosensori IoT e AI per controllo preventivo qualità latte).*
+8. **Melissari et al. (2024)** — *Experiences Using Ethereum and Quorum Blockchain Smart Contracts in Dairy Production*, Journal of Sensor and Actuator Networks, 13(1), 6. *(Caso Feta DOP, architettura dual-chain e tracciabilità end-to-end multi-attore).*
 
-## 4. Analisi della Concorrenza (Competitive Landscape)
-Il mercato della tracciabilità agroalimentare su blockchain è attualmente dominato da soluzioni di livello Enterprise, che lasciano scoperta la nicchia delle PMI e dei piccoli produttori artigianali.
+---
 
-**Competitor Principale:** IBM Food Trust
-*   **Punti di forza:** Sistema estremamente complesso, adozione da parte della grande distribuzione (es. Carrefour, Walmart), tracciamento multi-livello (dal campo allo scaffale).
-*   **Punti di debolezza (per le PMI):** Costi di licenza mensili proibitivi (si parte da centinaia di dollari/mese), necessità di integrazioni ERP complesse, personale IT dedicato e tempi di onboarding lunghissimi.
+## 7. Pianificazione (WBS) e Stato di Avanzamento
 
-**La nostra Unique Selling Proposition (USP) - Il vantaggio di CheeseChain:**
-A differenza dei sistemi Enterprise, CheeseChain si rivolge al mercato dei piccoli produttori (come i caseifici artigianali) offrendo un approccio *Single-Step Notarization*:
-1.  **Zero barriere all'ingresso:** Nessun ERP complesso da configurare, l'interfaccia è una semplice dashboard B2B con due campi essenziali.
-2.  **Focus sul consumatore:** L'obiettivo non è il tracciamento logistico interno, ma la creazione di un rapporto di fiducia diretto B2C (Business-to-Consumer) tramite il QR Code, offrendo un potentissimo strumento di marketing locale contro le frodi alimentari.
+Il progetto segue un processo ibrido **Water-Scrum-Fall** su 12 settimane lavorative (**1° Ottobre – 30 Dicembre 2026**) con team di 2 sviluppatori (**Dev 1:** Backend, Solidity, Web3j, KMS; **Dev 2:** PostgreSQL, Frontend B2B/B2C, QA/Case Study).
 
-## 5. Analisi dei Costi (Cost Structure)
-Essendo CheeseChain progettato come un'applicazione Cloud-Native e Web3, i costi si dividono in due categorie principali:
+| Macro-fase | Periodo | Attività principali | Stato al 29/11 |
+| :--- | :--- | :--- | :--- |
+| **W1 — Avvio e Analisi Preliminare** | S1–S2 (Ott) | Analisi dominio, requisiti preliminari, ricerca iniziale e stack (`M1`) | Completata |
+| **W2 — Progettazione Core e Setup** | S3–S4 (Ott) | Schema PostgreSQL, contratti API REST, Git, CI, Testnet (`M2`) | Completata |
+| **W3 — Sviluppo Iterativo (Sprint 1–2)** | S5–S8 (Nov) | Smart Contract Solidity, API Java, Dashboard B2B, Verifica B2C, connettore Web3j (`M3`) | Completata |
+| **W4 — Consegne Documentali Intermedie** | S6–S8 (Nov) | *Stato dell'Arte* (8/11), *Requisiti di Sistema* (18/11), *Gantt e Analisi dei Costi* (29/11) | Completata / In consegna |
+| **W3.5 — Sprint 3 (Proiezione)** | S9–S10 (30/11–13/12) | Integrazione completa B2B/B2C, KMS/2FA, Gas Fees, piani SaaS e diagrammi **UML** definitivi (`M4`) | Pianificata |
+| **W5 — Validazione, Collaudo e Chiusura** | S11–S12 (14–30/12) | Test di sistema, **collaudo sul campo nel caseificio pilota**, bug fixing, documentazione finale (`M5`) | Pianificata |
 
-### Costi Fissi (Infrastruttura Web2)
-*   **Hosting Server Backend (Java/Spring Boot):** Ospitato su piattaforme Cloud come AWS (EC2) o Heroku. Costo stimato: *~20-50 €/mese* per garantire scalabilità.
-*   **Database Relazionale (PostgreSQL):** Per l'archiviazione sicura delle anagrafiche dei produttori e dei metadati dei lotti. Servizio gestito in Cloud (es. AWS RDS). Costo stimato: *~15-30 €/mese*.
-*   **Dominio e Certificati SSL:** Fondamentali per garantire connessioni sicure e la fruibilità dei QR Code (HTTPS). Costo stimato: *~20 €/anno*.
+---
 
-### Costi Variabili (Infrastruttura Web3 - Gas Fees)
-L'interazione con gli Smart Contract richiede il pagamento di commissioni di rete (*Gas Fees*). 
-*   **Fase di Test / POC:** Attualmente il progetto utilizza Ganache (nodo locale) o Testnet pubbliche (es. Sepolia), annullando completamente i costi operativi.
-*   **Fase di Produzione:** Per la messa in opera reale, si prevede l'utilizzo di reti Layer-2 o "Green Blockchain" (es. Polygon o Algorand) che utilizzano meccanismi di consenso Proof-of-Stake (PoS).
-    *   *Stima dei costi:* Su una rete come Polygon, la registrazione di un singolo hash di un lotto costa frazioni di centesimo (es. ~0,001 € a transazione).
-    *   *Impatto:* Tracciando 1000 forme di formaggio al mese, il costo vivo della blockchain sarebbe inferiore a 1 €, garantendo un'altissima sostenibilità economica.
+## 8. Analisi dei Costi, OPEX e Modello di Business SaaS
 
-## 6. Modello di Business e Pricing (SaaS)
-CheeseChain è concepito per essere distribuito come un **SaaS (Software as a Service) B2B**. L'obiettivo è sollevare il piccolo produttore agricolo da qualsiasi complessità legata alla gestione dei server, alle chiavi private o all'acquisto diretto di criptovalute per pagare le transazioni.
+L'analisi economica completa è riportata nel documento `62_Gantt-Costi_Roma_CheeseChain.pdf` (tariffa piena di riferimento: $6.000\text{ €/PM}$, con $1\text{ PM} = 152\text{ ore}$).
 
-**Struttura dell'Abbonamento Mensile "Flat":**
-Il modello di business prevede abbonamenti mensili scaglionati in base al volume di lotti che l'azienda intende certificare. Il canone pagato dal cliente assorbe sia i costi fissi (infrastruttura) sia i costi variabili (Gas Fees per la registrazione on-chain).
+### Stime di Effort e Investimento (CAPEX)
+* **Prototipo / MVP Accademico (Ott–Dic 2026):** triangolazione tra **COCOMO II Application Composition** ($56\text{ AP}$, riuso $25\%$, $42\text{ NOP}$, $PROD = 13 \Rightarrow 3{,}23\text{ PM}$) e **Stima Agile** ($80\text{ Story Point}$, velocity $20\text{ SP/sprint} \Rightarrow 3{,}16\text{ PM}$), con scarto del $2{,}2\%$.
+  * **Stima consolidata MVP:** **$3{,}2\text{ PM}$** ($\approx 485\text{ ore}$) $\Rightarrow$ valore figurativo **$19.200\text{ €}$** (intervallo $\pm 25\%$: $14.400\text{ €} - 24.000\text{ €}$).
+* **Piattaforma SaaS Commerciale (v1.0 Market-Ready):** pipeline **IFPUG** ($108\text{ UFP}$, $VAF = 1{,}11$, $120\text{ AFP} \Rightarrow 6{,}36\text{ KSLOC}$ in Java) + **COCOMO II Post-Architecture** ($E = 1{,}0833$, $\prod EM_i = 1{,}0791$).
+  * **Baseline:** **$23{,}5\text{ PM}$**, durata $9{,}9\text{ mesi}$, team $2{,}4$ persone, costo **$141.200\text{ €}$**.
+  * **Analisi What-If:** compressione schedula al $75\%$ ($SCED = 1{,}43$) $\Rightarrow$ $+43\%$ ($202.000\text{ €}$); team Senior capace ($ACAP = 0{,}71$, $PCAP = 0{,}76$) $\Rightarrow$ $-46\%$ ($76.200\text{ €}$).
 
-*   **Piano Base (Small Business) - 29 €/mese:** Fino a 100 registrazioni lotti/mese. Ideale per le micro-imprese (es. il caseificio artigianale caso di studio) che producono lotti specializzati di alta qualità.
-*   **Piano Pro (Medium Business) - 79 €/mese:** Fino a 500 registrazioni lotti/mese, con supporto tecnico prioritario e branding personalizzato della pagina B2C visualizzata dai clienti post-scansione.
+### Costi Operativi (OPEX) e Sigilli Fisici
+* **Infrastruttura Cloud (Fissi):** backend Java, PostgreSQL managed, SSL e backup $\approx 100\text{ €/mese}$ in avvio.
+* **Gas Fees Blockchain (Variabili):** $0{,}001 - 0{,}005\text{ €/lotto}$ su reti PoS/L2 EVM-compatibili (rispettando `NFR-S5` $\le 0{,}01\text{ €/lotto}$).
+* **Manutenzione:** $15 - 20\%$ annuo del costo di sviluppo.
+* **Sigilli *Tamper-Evident* (`NFR-S4`):** il costo fisico delle etichette distruttibili ($0{,}03 - 0{,}10\text{ €/sigillo}$ in bobina) resta un costo ordinario di packaging a carico del caseificio (non incluso negli OPEX SaaS; possibile servizio opzionale di *upselling* futuro).
 
-Questo modello garantisce flussi di cassa (MRR - Monthly Recurring Revenue) stabili per chi gestisce il software, mantenendo il servizio estremamente accessibile per i clienti finali rispetto alle soluzioni Enterprise.    
+### Pricing SaaS e Break-Even
 
+| Piano SaaS | Volume incluso | Canone/mese | Costi var. (Gas/Cloud/Supporto) | Margine stimato/mese |
+| :--- | :--- | ---: | ---: | ---: |
+| **Piano Base** | Fino a 100 lotti/mese | $29\text{ €}$ | $\approx 4\text{ €}$ | $\approx 25\text{ €}$ |
+| **Piano Pro** | Fino a 500 lotti/mese + Branding B2C | $79\text{ €}$ | $\approx 9\text{ €}$ | $\approx 70\text{ €}$ |
+| **Piano Consorzio** | Fino a 2.500 lotti/mese + Export audit | $169\text{ €}$ | $\approx 24\text{ €}$ | $\approx 145\text{ €}$ |
+
+Con un mix clienti $50\%$ Base / $35\%$ Pro / $15\%$ Consorzio (margine medio ponderato $\approx 59\text{ €/mese}$):
+* **Break-Even operativo ricorrente:** $2 - 3$ caseifici attivi.
+* **Payback MVP ($19.200\text{ €}$):** $\approx 16$ clienti in 24 mesi (o $\approx 29$ clienti in 12 mesi).
+* **Payback v1.0 Scenario Senior ($76.200\text{ €}$):** $55 - 60$ clienti in meno di 24 mesi.
+
+---
+
+## 9. Struttura del Repository e Avvio Locale
+
+```text
+CheeseChain/
+├── contracts/
+│   └── CheeseChain.sol                          # Smart Contract Solidity (notarizzazione lotti)
+├── src/
+│   └── main/
+│       ├── java/com/cheesechain/cheesechain/
+│       │   ├── CheesechainApplication.java      # Entry point Spring Boot
+│       │   ├── model/                           # Entità JPA (Lotto, ecc.)
+│       │   ├── repository/                      # Interfacce Spring Data JPA
+│       │   ├── service/                         # Logica business, HashService (SHA-256), BlockchainService (Web3j)
+│       │   └── controller/                      # API REST (/api/lotti)
+│       └── resources/
+│           ├── application.properties           # Configurazione PostgreSQL e nodo RPC/Ganache
+│           └── static/
+│               ├── dashboard.html               # Interfaccia B2B (Casaro)
+│               └── verifica.html                # Interfaccia B2C mobile-first (Consumatore)
+├── pom.xml                                      # Dipendenze Maven (Spring Boot, PostgreSQL, Web3j)
+└── README.md
+```
+
+### Prerequisiti e Avvio Rapido
+1. **Prerequisiti:** JDK 17+, Maven, PostgreSQL (database `cheesechain_db` configurato in `application.properties`), Ganache locale o endpoint RPC Testnet (Sepolia / Polygon Amoy).
+2. **Compilazione e avvio:**
+   ```bash
+   ./mvnw spring-boot:run
+   ```
+3. **Accesso alle interfacce locali:**
+   * Dashboard B2B (Casaro): `http://localhost:8080/dashboard.html`
+   * Verifica B2C (Consumatore): `http://localhost:8080/verifica.html`
+
+---
+
+## 10. Sviluppi Futuri e Scalabilità Architetturale
+
+Pur concentrandosi oggi sulla *Single-Step Notarization* per abbattere costi e barriere d'ingresso, l'architettura modulare di CheeseChain prevede tre direttrici di evoluzione:
+
+* **Consortium Blockchain:** transizione da rete pubblica a rete di consorzio tra caseifici locali o consorzi DOP/IGP per ottimizzare governance e ridurre l'asimmetria informativa.
+* **Automazione IoT e Biosensori:** integrazione con sensori wireless (WSN) per il monitoraggio automatico di temperatura/catena del freddo e biosensori per la qualità del latte, riducendo il rischio di errore umano all'input.
+* **Tracciabilità Multi-Attore (End-to-End):** estensione a strati con Smart Contract dedicati per integrare allevatori, trasportatori, stagionatori e distributori lungo l'intera filiera.

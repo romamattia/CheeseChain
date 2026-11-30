@@ -17,6 +17,13 @@ public interface LottoRepository extends JpaRepository<Lotto, Long> {
 
     Optional<Lotto> findByCodiceLotto(String codiceLotto);
 
+    @Query("""
+            SELECT l FROM Lotto l
+            JOIN FETCH l.caseificio
+            WHERE l.codiceLotto = :codiceLotto
+            """)
+    Optional<Lotto> findWithCaseificioByCodiceLotto(@Param("codiceLotto") String codiceLotto);
+
     Optional<Lotto> findByCodiceLottoAndCaseificioId(String codiceLotto, Long caseificioId);
 
     boolean existsByCodiceLotto(String codiceLotto);

@@ -32,6 +32,9 @@ public class BlockchainProperties {
     /** Costo medio stimato del gas per singola notarizzazione in EUR (PoS/L2). */
     private BigDecimal estimatedGasCostEur = new BigDecimal("0.003");
 
+    /** URL base opzionale dell'explorer EVM per costruire il link pubblico alla transazione (es. Sepolia/Amoy). */
+    private String explorerTxBaseUrl = "";
+
     public boolean isRealMode() {
         return "real".equalsIgnoreCase(mode != null ? mode.trim() : "");
     }

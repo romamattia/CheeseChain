@@ -24,6 +24,8 @@ cheesechain.blockchain.chain-id=1337
 # Opzionale: chiave privata del wallet sponsor per top-up automatico gas su Ganache/Testnet (NFR-U1)
 cheesechain.blockchain.sponsor-private-key=
 cheesechain.blockchain.estimated-gas-cost-eur=0.003
+# Opzionale: URL base dell'explorer per link pubblico txHash (vuoto in mock, es. https://sepolia.etherscan.io/tx/ o https://amoy.polygonscan.com/tx/)
+cheesechain.blockchain.explorer-tx-base-url=
 
 # URL pubblico base dell'applicazione per i QR Code di verifica B2C
 cheesechain.app.base-url=http://localhost:8080

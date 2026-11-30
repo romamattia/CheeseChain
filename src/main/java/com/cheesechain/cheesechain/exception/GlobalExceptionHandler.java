@@ -73,8 +73,8 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(body);
     }
 
-    @ExceptionHandler(EmailAlreadyExistsException.class)
-    public ResponseEntity<ApiErrorResponse> handleConflict(EmailAlreadyExistsException ex,
+    @ExceptionHandler({EmailAlreadyExistsException.class, DuplicateLottoException.class})
+    public ResponseEntity<ApiErrorResponse> handleConflict(RuntimeException ex,
                                                            HttpServletRequest request) {
         ApiErrorResponse body = new ApiErrorResponse(
                 HttpStatus.CONFLICT.value(),
@@ -83,6 +83,18 @@ public class GlobalExceptionHandler {
                 request.getRequestURI()
         );
         return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
+    }
+
+    @ExceptionHandler(PianoLimitExceededException.class)
+    public ResponseEntity<ApiErrorResponse> handlePianoLimitExceeded(PianoLimitExceededException ex,
+                                                                     HttpServletRequest request) {
+        ApiErrorResponse body = new ApiErrorResponse(
+                HttpStatus.FORBIDDEN.value(),
+                "Soglia piano SaaS superata",
+                ex.getMessage(),
+                request.getRequestURI()
+        );
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(body);
     }
 
     @ExceptionHandler(ResourceNotFoundException.class)

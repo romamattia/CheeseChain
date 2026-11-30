@@ -1,0 +1,15 @@
+package com.cheesechain.cheesechain.exception;
+
+/**
+ * Eccezione lanciata quando il nodo RPC blockchain non è raggiungibile o la transazione fallisce per errori di rete/timeout (NFR-S6).
+ */
+public class BlockchainUnavailableException extends RuntimeException {
+
+    public BlockchainUnavailableException(String message) {
+        super(message);
+    }
+
+    public BlockchainUnavailableException(String message, Throwable cause) {
+        super(message, cause);
+    }
+}

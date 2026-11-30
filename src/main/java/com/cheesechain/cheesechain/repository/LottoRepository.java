@@ -3,6 +3,8 @@ package com.cheesechain.cheesechain.repository;
 import com.cheesechain.cheesechain.model.Lotto;
 import com.cheesechain.cheesechain.model.StatoNotarizzazione;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -15,9 +17,22 @@ public interface LottoRepository extends JpaRepository<Lotto, Long> {
 
     Optional<Lotto> findByCodiceLotto(String codiceLotto);
 
+    Optional<Lotto> findByCodiceLottoAndCaseificioId(String codiceLotto, Long caseificioId);
+
     boolean existsByCodiceLotto(String codiceLotto);
 
     List<Lotto> findByCaseificioIdOrderByCreatedAtDesc(Long caseificioId);
+
+    List<Lotto> findByCaseificioIdOrderByCreatedAtDescIdDesc(Long caseificioId);
+
+    @Query("""
+            SELECT l FROM Lotto l
+            WHERE l.caseificio.id = :caseificioId
+              AND (LOWER(l.codiceLotto) LIKE LOWER(CONCAT('%', :q, '%'))
+                   OR LOWER(l.tipoFormaggio) LIKE LOWER(CONCAT('%', :q, '%')))
+            ORDER BY l.createdAt DESC, l.id DESC
+            """)
+    List<Lotto> searchByCaseificioId(@Param("caseificioId") Long caseificioId, @Param("q") String q);
 
     List<Lotto> findByCaseificioIdAndStato(Long caseificioId, StatoNotarizzazione stato);
 

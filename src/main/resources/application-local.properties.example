@@ -16,8 +16,14 @@ cheesechain.kms.master-key=SOSTITUISCI_CON_CHIAVE_BASE64_32_BYTE
 cheesechain.jwt.secret=SOSTITUISCI_CON_SEGRETO_JWT_ALMENO_32_CARATTERI
 cheesechain.jwt.expiration-ms=86400000
 
-# Configurazione Blockchain locale (mock oppure rpc verso Ganache / Testnet)
+# Configurazione Blockchain locale (mock oppure real verso Ganache / Testnet)
 cheesechain.blockchain.mode=mock
 cheesechain.blockchain.rpc-url=http://127.0.0.1:7545
 cheesechain.blockchain.contract-address=0x0000000000000000000000000000000000000000
 cheesechain.blockchain.chain-id=1337
+# Opzionale: chiave privata del wallet sponsor per top-up automatico gas su Ganache/Testnet (NFR-U1)
+cheesechain.blockchain.sponsor-private-key=
+cheesechain.blockchain.estimated-gas-cost-eur=0.003
+
+# URL pubblico base dell'applicazione per i QR Code di verifica B2C
+cheesechain.app.base-url=http://localhost:8080

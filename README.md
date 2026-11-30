@@ -170,34 +170,85 @@ Con un mix clienti $50\%$ Base / $35\%$ Pro / $15\%$ Consorzio (margine medio po
 
 ```text
 CheeseChain/
+├── .github/
+│   └── workflows/
+│       └── ci.yml                               # Pipeline CI GitHub Actions (Java 21 + ./mvnw test)
 ├── contracts/
-│   └── CheeseChain.sol                          # Smart Contract Solidity (notarizzazione lotti)
+│   └── CheeseChainRegistry.sol                  # Smart Contract Solidity (^0.8.19, EVM-compatibile)
+├── docs/
+│   └── ARCHITETTURA.md                          # Specifica tecnica, modello dati, regola SHA-256 e API REST
 ├── src/
-│   └── main/
-│       ├── java/com/cheesechain/cheesechain/
-│       │   ├── CheesechainApplication.java      # Entry point Spring Boot
-│       │   ├── model/                           # Entità JPA (Lotto, ecc.)
-│       │   ├── repository/                      # Interfacce Spring Data JPA
-│       │   ├── service/                         # Logica business, HashService (SHA-256), BlockchainService (Web3j)
-│       │   └── controller/                      # API REST (/api/lotti)
-│       └── resources/
-│           ├── application.properties           # Configurazione PostgreSQL e nodo RPC/Ganache
-│           └── static/
-│               ├── dashboard.html               # Interfaccia B2B (Casaro)
-│               └── verifica.html                # Interfaccia B2C mobile-first (Consumatore)
-├── pom.xml                                      # Dipendenze Maven (Spring Boot, PostgreSQL, Web3j)
+│   ├── main/
+│   │   ├── java/com/cheesechain/cheesechain/
+│   │   │   ├── CheesechainApplication.java      # Entry point Spring Boot 3.4.5
+│   │   │   ├── config/                          # Spring Security stateless, JWT, Web3j e BlockchainProperties
+│   │   │   ├── contract/                        # Client Web3j per CheeseChainRegistry.sol (e Gas Sponsor)
+│   │   │   ├── model/                           # Entità JPA (Caseificio, Lotto, AuditLog) ed enum (PianoSaaS, StatoNotarizzazione)
+│   │   │   ├── repository/                      # Interfacce Spring Data JPA
+│   │   │   ├── dto/                             # DTO per richieste e risposte REST (B2B e B2C)
+│   │   │   ├── service/                         # KmsService (AES-256-GCM), TotpService (2FA), HashService (SHA-256),
+│   │   │   │                                    # BlockchainService (mock/real), QrCodeService (ZXing), LottoService,
+│   │   │   │                                    # VerificaService, ReportService, AuthService, AuditLogService
+│   │   │   ├── controller/                      # API REST (/api/auth, /api/caseificio, /api/lotti, /api/report, /api/audit, /api/public)
+│   │   │   └── exception/                       # GlobalExceptionHandler ed eccezioni di dominio/RPC
+│   │   └── resources/
+│   │       ├── application.properties           # Configurazione base senza segreti (profilo default: local)
+│   │       ├── application-local.properties.example # Template per credenziali locali DB, KMS, JWT e RPC
+│   │       └── static/
+│   │           ├── index.html                   # Landing page (Single-Step Notarization)
+│   │           ├── login.html                   # Registrazione Caseificio (con QR 2FA offline) e Login TOTP
+│   │           ├── dashboard.html               # Dashboard B2B (notarizzazione, QR, retry RPC, report Gas Fees, piani SaaS, audit)
+│   │           └── verifica.html                # Interfaccia B2C mobile-first (verifica matematica hash DB vs Blockchain)
+│   └── test/                                    # 32 test automatici (KMS, TOTP, Auth/JWT, Lotti/Retry, Anti-Manomissione, Report, QR)
+├── AGENTS.md                                    # Linee guida architetturali e vincoli di sviluppo
+├── mvnw / mvnw.cmd                              # Maven Wrapper
+├── pom.xml                                      # Dipendenze Maven (Spring Boot 3.4.5, Java 21, PostgreSQL, Web3j, ZXing, JJWT)
 └── README.md
 ```
 
 ### Prerequisiti e Avvio Rapido
-1. **Prerequisiti:** JDK 17+, Maven, PostgreSQL (database `cheesechain_db` configurato in `application.properties`), Ganache locale o endpoint RPC Testnet (Sepolia / Polygon Amoy).
-2. **Compilazione e avvio:**
+
+1. **Prerequisiti:**
+   * **JDK 21+** (verificato anche su JDK 25)
+   * **PostgreSQL** con database locale `cheesechain_db`
+   * *(Opzionale, per modalità `real`)* **Ganache** locale oppure endpoint RPC di una Testnet EVM (**Polygon Amoy** / **Ethereum Sepolia**)
+
+2. **Configurazione locale (segreti esclusi da Git):**
+   Copiare il template di configurazione in `application-local.properties` (già ignorato dal `.gitignore`):
    ```bash
-   ./mvnw spring-boot:run
+   # Linux / macOS
+   cp src/main/resources/application-local.properties.example src/main/resources/application-local.properties
+
+   # Windows (PowerShell)
+   Copy-Item src\main\resources\application-local.properties.example src\main\resources\application-local.properties
    ```
-3. **Accesso alle interfacce locali:**
-   * Dashboard B2B (Casaro): `http://localhost:8080/dashboard.html`
-   * Verifica B2C (Consumatore): `http://localhost:8080/verifica.html`
+   Compilare nel nuovo file le credenziali di `cheesechain_db`, le chiavi locali (`cheesechain.kms.master-key`, `cheesechain.jwt.secret`) e la modalità blockchain:
+   * **`cheesechain.blockchain.mode=mock`**: avvio immediato senza nodo esterno (registro on-chain simulato in memoria).
+   * **`cheesechain.blockchain.mode=real`**: dopo il deploy di `contracts/CheeseChainRegistry.sol` (compilatore Solidity `0.8.19`), impostare `rpc-url`, `chain-id` (`1337` per Ganache, `80002` per Polygon Amoy, `11155111` per Sepolia), `contract-address` e `sponsor-private-key` (wallet Gas Sponsor che finanzia automaticamente i wallet custodial dei caseifici).
+
+3. **Esecuzione della suite di test (32 test automatici):**
+   ```bash
+   # Linux / macOS
+   ./mvnw test
+
+   # Windows (PowerShell)
+   .\mvnw.cmd test
+   ```
+
+4. **Avvio dell'applicazione:**
+   ```bash
+   # Linux / macOS
+   ./mvnw spring-boot:run
+
+   # Windows (PowerShell)
+   .\mvnw.cmd spring-boot:run
+   ```
+
+5. **Accesso alle interfacce locali:**
+   * **Home / Landing Page:** `http://localhost:8080/`
+   * **Registrazione e Login 2FA (B2B):** `http://localhost:8080/login.html`
+   * **Dashboard Produttore (B2B):** `http://localhost:8080/dashboard.html`
+   * **Verifica Pubblica Certificato (B2C):** `http://localhost:8080/verifica.html`
 
 ---
 

@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+/**
+ * @title CheeseChainRegistry
+ * @dev Registro on-chain per la notarizzazione immutabile dei lotti caseari.
+ */
+contract CheeseChainRegistry {
+
+    struct RecordLotto {
+        bytes32 hashDati;
+        uint256 timestamp;
+        address produttore;
+        bool exists;
+    }
+
+    mapping(string => RecordLotto) private lotti;
+
+    event LottoNotarizzato(
+        string indexed codiceLotto,
+        bytes32 hashDati,
+        uint256 timestamp,
+        address indexed produttore
+    );
+
+    /**
+     * @dev Registra l'impronta crittografica SHA-256 di un lotto in modo immutabile.
+     * @param _codiceLotto Identificativo univoco del lotto (es. LOTTO-2026-001).
+     * @param _hashDati Digest SHA-256 (32 byte) dei metadati canonici del lotto.
+     */
+    function registraLotto(string calldata _codiceLotto, bytes32 _hashDati) external {
+        require(bytes(_codiceLotto).length > 0, "Codice lotto obbligatorio");
+        require(_hashDati != bytes32(0), "Hash dati obbligatorio");
+        require(!lotti[_codiceLotto].exists, "Lotto gia notarizzato");
+
+        lotti[_codiceLotto] = RecordLotto({
+            hashDati: _hashDati,
+            timestamp: block.timestamp,
+            produttore: msg.sender,
+            exists: true
+        });
+
+        emit LottoNotarizzato(_codiceLotto, _hashDati, block.timestamp, msg.sender);
+    }
+
+    /**
+     * @dev Recupera i dati di notarizzazione di un lotto per la verifica B2C.
+     */
+    function getLottoHash(string calldata _codiceLotto)
+        external
+        view
+        returns (
+            bytes32 hashDati,
+            uint256 timestamp,
+            address produttore,
+            bool exists
+        )
+    {
+        RecordLotto memory record = lotti[_codiceLotto];
+        return (record.hashDati, record.timestamp, record.produttore, record.exists);
+    }
+}

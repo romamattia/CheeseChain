@@ -1,0 +1,19 @@
+# Copia questo file in src/main/resources/application-local.properties
+# ATTENZIONE: application-local.properties è escluso da Git (.gitignore). Non committare mai segreti reali.
+
+# Credenziali locali PostgreSQL
+spring.datasource.url=jdbc:postgresql://localhost:5432/cheesechain_db
+spring.datasource.username=cheesechain_user
+spring.datasource.password=SOSTITUISCI_CON_PASSWORD_LOCALE
+
+# Mostra query SQL in sviluppo locale (opzionale)
+spring.jpa.show-sql=true
+
+# Chiave master AES-256 (Base64 a 32 byte / 256 bit) per cifratura wallet custodial KMS (Blocco 2)
+cheesechain.kms.master-key=SOSTITUISCI_CON_CHIAVE_BASE64_32_BYTE
+
+# Configurazione Blockchain locale (mock oppure rpc verso Ganache / Testnet)
+cheesechain.blockchain.mode=mock
+cheesechain.blockchain.rpc-url=http://127.0.0.1:7545
+cheesechain.blockchain.contract-address=0x0000000000000000000000000000000000000000
+cheesechain.blockchain.chain-id=1337

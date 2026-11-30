@@ -14,6 +14,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.EnumMap;
 import java.util.Map;
 
@@ -53,17 +54,32 @@ public class QrCodeService {
      */
     public byte[] generateQrCodePng(String codiceLotto) {
         String targetUrl = buildVerificaUrl(codiceLotto);
+        return encodeQrPngBytes(targetUrl, "Errore durante la generazione del QR Code PNG per il lotto " + codiceLotto);
+    }
+
+    /**
+     * Genera un QR Code PNG codificato in Data URI Base64 (es. per setup 2FA offline senza chiamate esterne).
+     */
+    public String generaQrCodeBase64(String contenuto) {
+        if (contenuto == null || contenuto.isBlank()) {
+            throw new IllegalArgumentException("Il contenuto del QR Code è obbligatorio");
+        }
+        byte[] pngBytes = encodeQrPngBytes(contenuto, "Errore durante la generazione del QR Code Base64");
+        return "data:image/png;base64," + Base64.getEncoder().encodeToString(pngBytes);
+    }
+
+    private byte[] encodeQrPngBytes(String contenuto, String errorMessage) {
         QRCodeWriter writer = new QRCodeWriter();
         Map<EncodeHintType, Object> hints = new EnumMap<>(EncodeHintType.class);
         hints.put(EncodeHintType.CHARACTER_SET, StandardCharsets.UTF_8.name());
         hints.put(EncodeHintType.MARGIN, 1);
 
         try (ByteArrayOutputStream outputStream = new ByteArrayOutputStream()) {
-            BitMatrix bitMatrix = writer.encode(targetUrl, BarcodeFormat.QR_CODE, QR_SIZE_PX, QR_SIZE_PX, hints);
+            BitMatrix bitMatrix = writer.encode(contenuto, BarcodeFormat.QR_CODE, QR_SIZE_PX, QR_SIZE_PX, hints);
             MatrixToImageWriter.writeToStream(bitMatrix, PNG_FORMAT, outputStream);
             return outputStream.toByteArray();
         } catch (WriterException | IOException e) {
-            throw new IllegalStateException("Errore durante la generazione del QR Code PNG per il lotto " + codiceLotto, e);
+            throw new IllegalStateException(errorMessage, e);
         }
     }
 }

@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CheeseChain — Notarizzazione Agroalimentare su Blockchain</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet"
+          integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
+          crossorigin="anonymous">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+          rel="stylesheet">
+    <style>
+        :root {
+            --cc-bg: #f4f7f5;
+            --cc-brand: #1b4332;
+            --cc-brand-light: #2d6a4f;
+            --cc-accent: #d97706;
+        }
+
+        body {
+            background-color: var(--cc-bg);
+            color: #1f2937;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .cc-navbar {
+            background: linear-gradient(135deg, var(--cc-brand) 0%, var(--cc-brand-light) 100%);
+        }
+
+        .cc-hero {
+            background: linear-gradient(135deg, #1b4332 0%, #2d6a4f 60%, #40916c 100%);
+            color: #ffffff;
+            border-radius: 1.25rem;
+            box-shadow: 0 12px 32px rgba(27, 67, 50, 0.18);
+        }
+
+        .cc-card {
+            border: 0;
+            border-radius: 1rem;
+            box-shadow: 0 6px 24px rgba(15, 23, 42, 0.06);
+        }
+
+        .cc-step-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 0.75rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #ecfdf5;
+            color: var(--cc-brand);
+            font-size: 1.25rem;
+        }
+    </style>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-dark cc-navbar shadow-sm">
+    <div class="container py-1">
+        <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" href="index.html">
+            <i class="bi bi-shield-lock-fill fs-4"></i>
+            <span>CheeseChain</span>
+        </a>
+        <div class="d-flex gap-2">
+            <a href="verifica.html" class="btn btn-outline-light btn-sm fw-semibold">
+                <i class="bi bi-qr-code-scan me-1"></i> Verifica B2C
+            </a>
+            <a href="login.html" class="btn btn-light btn-sm text-success fw-semibold">
+                <i class="bi bi-building-lock me-1"></i> Area Produttori
+            </a>
+        </div>
+    </div>
+</nav>
+
+<main class="container py-4 py-md-5 flex-grow-1">
+    <section class="cc-hero p-4 p-md-5 mb-5">
+        <div class="row align-items-center g-4">
+            <div class="col-lg-8">
+                <span class="badge bg-light text-success rounded-pill px-3 py-2 mb-3 fw-semibold">
+                    <i class="bi bi-cpu me-1"></i> Piattaforma SaaS B2B &amp; B2C &bull; Single-Step Notarization
+                </span>
+                <h1 class="display-6 fw-bold mb-3">
+                    Tracciabilità e Certificazione Immutabile per il Settore Caseario
+                </h1>
+                <p class="lead opacity-90 mb-4">
+                    Con CheeseChain ogni lotto caseario viene certificato in un unico passaggio
+                    (<strong>Single-Step Notarization</strong>): impronta SHA-256 lato server, autorizzazione
+                    2FA anti-ripudio, firma con wallet custodial dedicato (AES-256-GCM) e registrazione su
+                    Smart Contract EVM con QR Code verificabile dal consumatore.
+                </p>
+                <div class="d-flex flex-wrap gap-3">
+                    <a href="login.html" class="btn btn-light btn-lg text-success fw-bold px-4 shadow-sm">
+                        <i class="bi bi-box-arrow-in-right me-2"></i>Area Produttori (B2B)
+                    </a>
+                    <a href="verifica.html" class="btn btn-outline-light btn-lg fw-semibold px-4">
+                        <i class="bi bi-qr-code-scan me-2"></i>Verifica Certificato (B2C)
+                    </a>
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <div class="bg-white bg-opacity-10 border border-white border-opacity-25 rounded-4 p-4">
+                    <h2 class="h6 text-uppercase fw-bold opacity-75 mb-3">Garanzie Crittografiche</h2>
+                    <ul class="list-unstyled mb-0 d-grid gap-2 small">
+                        <li class="d-flex align-items-start gap-2">
+                            <i class="bi bi-check-circle-fill text-warning mt-1"></i>
+                            <span>Zero metamask o crypto-wallet complessi per il caseificio</span>
+                        </li>
+                        <li class="d-flex align-items-start gap-2">
+                            <i class="bi bi-check-circle-fill text-warning mt-1"></i>
+                            <span>Non-ripudio tramite verifica TOTP RFC 6238 ad ogni notarizzazione</span>
+                        </li>
+                        <li class="d-flex align-items-start gap-2">
+                            <i class="bi bi-check-circle-fill text-warning mt-1"></i>
+                            <span>Resilienza RPC con stato <code>PENDING_ONCHAIN</code> e retry sicuro</span>
+                        </li>
+                        <li class="d-flex align-items-start gap-2">
+                            <i class="bi bi-check-circle-fill text-warning mt-1"></i>
+                            <span>Controllo live anti-manomissione DB vs Blockchain</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="mb-5">
+        <div class="text-center mb-4">
+            <h2 class="h4 fw-bold mb-1">Come funziona la Single-Step Notarization</h2>
+            <p class="text-muted mb-0">Dalla produzione in caseificio alla scansione sullo scaffale in quattro passaggi automatici</p>
+        </div>
+        <div class="row g-3">
+            <div class="col-md-6 col-lg-3">
+                <div class="card cc-card h-100 p-3">
+                    <div class="card-body">
+                        <div class="cc-step-icon mb-3"><i class="bi bi-key-fill"></i></div>
+                        <h3 class="h6 fw-bold">1. Wallet Custodial &amp; 2FA</h3>
+                        <p class="text-muted small mb-0">
+                            Alla registrazione il caseificio ottiene un wallet EVM dedicato cifrato con KMS AES-256-GCM e setup TOTP offline.
+                        </p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-3">
+                <div class="card cc-card h-100 p-3">
+                    <div class="card-body">
+                        <div class="cc-step-icon mb-3"><i class="bi bi-fingerprint"></i></div>
+                        <h3 class="h6 fw-bold">2. Impronta SHA-256</h3>
+                        <p class="text-muted small mb-0">
+                            I dati del lotto generano un hash deterministico SHA-256 salvato su PostgreSQL con audit trail completo.
+                        </p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-3">
+                <div class="card cc-card h-100 p-3">
+                    <div class="card-body">
+                        <div class="cc-step-icon mb-3"><i class="bi bi-link-45deg"></i></div>
+                        <h3 class="h6 fw-bold">3. Smart Contract EVM</h3>
+                        <p class="text-muted small mb-0">
+                            Con un solo clic e codice 2FA, l'impronta viene notarizzata su <code>CheeseChainRegistry.sol</code>.
+                        </p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-3">
+                <div class="card cc-card h-100 p-3">
+                    <div class="card-body">
+                        <div class="cc-step-icon mb-3"><i class="bi bi-qr-code"></i></div>
+                        <h3 class="h6 fw-bold">4. QR Code &amp; Verifica B2C</h3>
+                        <p class="text-muted small mb-0">
+                            Il QR Code generato con ZXing permette a chiunque di confrontare in tempo reale database e blockchain.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section>
+        <div class="card cc-card p-3 p-md-4">
+            <div class="card-body">
+                <div class="row align-items-center g-3">
+                    <div class="col-md-8">
+                        <h2 class="h5 fw-bold mb-1">Piani SaaS su misura per caseifici e consorzi</h2>
+                        <p class="text-muted small mb-0">
+                            <strong>BASE</strong> (29 &euro;/mese, fino a 100 lotti) &bull;
+                            <strong>PRO</strong> (79 &euro;/mese, fino a 500 lotti e branding B2C) &bull;
+                            <strong>CONSORZIO</strong> (169 &euro;/mese, fino a 2.500 lotti ed export audit).
+                        </p>
+                    </div>
+                    <div class="col-md-4 text-md-end">
+                        <a href="login.html" class="btn btn-success fw-semibold">
+                            <i class="bi bi-person-plus me-1"></i> Registra il tuo Caseificio
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+</main>
+
+<footer class="py-3 text-center text-muted small border-top bg-white">
+    <div class="container">
+        CheeseChain &mdash; Gruppo 62 &bull; Tracciabilità Agroalimentare Verificabile su Blockchain
+    </div>
+</footer>
+</body>
+</html>

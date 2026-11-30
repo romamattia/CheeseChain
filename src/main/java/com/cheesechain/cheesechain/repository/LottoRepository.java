@@ -43,5 +43,11 @@ public interface LottoRepository extends JpaRepository<Lotto, Long> {
 
     List<Lotto> findByCaseificioIdAndStato(Long caseificioId, StatoNotarizzazione stato);
 
+    List<Lotto> findByCaseificioIdAndCreatedAtBetweenOrderByCreatedAtDescIdDesc(
+            Long caseificioId,
+            LocalDateTime inizio,
+            LocalDateTime fine
+    );
+
     long countByCaseificioIdAndCreatedAtBetween(Long caseificioId, LocalDateTime inizio, LocalDateTime fine);
 }

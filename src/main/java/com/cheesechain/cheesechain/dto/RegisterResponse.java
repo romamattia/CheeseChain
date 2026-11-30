@@ -15,6 +15,7 @@ public record RegisterResponse(
         PianoSaaS pianoSaas,
         String walletAddress,
         String totpSecret,
-        String totpUri
+        String totpUri,
+        String totpQrBase64
 ) {
 }

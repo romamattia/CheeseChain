@@ -1,0 +1,1200 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CheeseChain — Dashboard Produttore B2B</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet"
+          integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
+          crossorigin="anonymous">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+          rel="stylesheet">
+    <style>
+        :root {
+            --cc-bg: #f4f7f5;
+            --cc-brand: #1b4332;
+            --cc-brand-light: #2d6a4f;
+        }
+
+        body {
+            background-color: var(--cc-bg);
+            color: #1f2937;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .cc-navbar {
+            background: linear-gradient(135deg, var(--cc-brand) 0%, var(--cc-brand-light) 100%);
+        }
+
+        .cc-card {
+            border: 0;
+            border-radius: 1rem;
+            box-shadow: 0 6px 24px rgba(15, 23, 42, 0.06);
+        }
+
+        .cc-mono {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.82rem;
+        }
+
+        .nav-tabs .nav-link {
+            color: #374151;
+            font-weight: 600;
+        }
+
+        .nav-tabs .nav-link.active {
+            color: var(--cc-brand);
+            border-bottom: 3px solid var(--cc-brand);
+        }
+
+        .cc-plan-card {
+            border: 2px solid #e5e7eb;
+            border-radius: 0.85rem;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .cc-plan-card.cc-plan-active {
+            border-color: #198754;
+            background-color: #f0fdf4;
+        }
+    </style>
+</head>
+<body>
+<nav class="navbar navbar-dark cc-navbar shadow-sm">
+    <div class="container">
+        <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" href="index.html">
+            <i class="bi bi-shield-lock-fill fs-4"></i>
+            <span>CheeseChain B2B</span>
+        </a>
+        <div class="d-flex align-items-center gap-2">
+            <a href="verifica.html" target="_blank" rel="noopener noreferrer" class="btn btn-outline-light btn-sm">
+                <i class="bi bi-qr-code-scan me-1"></i> Verifica B2C
+            </a>
+            <button type="button" id="logout-btn" class="btn btn-light btn-sm text-danger fw-semibold">
+                <i class="bi bi-box-arrow-right me-1"></i> Esci
+            </button>
+        </div>
+    </div>
+</nav>
+
+<main class="container py-4 flex-grow-1">
+    <!-- Intestazione riepilogativa caseificio -->
+    <section class="card cc-card mb-4">
+        <div class="card-body p-3 p-md-4">
+            <div class="row align-items-center g-3">
+                <div class="col-lg-7">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <h1 id="header-ragione-sociale" class="h4 fw-bold mb-0">Caricamento profilo...</h1>
+                        <span id="header-piano-badge" class="badge rounded-pill text-bg-success px-3 py-2">—</span>
+                    </div>
+                    <div class="d-flex flex-wrap align-items-center gap-2 text-muted small">
+                        <span><i class="bi bi-wallet2 me-1"></i>Wallet Custodial:</span>
+                        <code id="header-wallet" class="cc-mono bg-light px-2 py-1 rounded border">—</code>
+                        <button type="button" id="copy-header-wallet-btn" class="btn btn-outline-secondary btn-sm py-0 px-2">
+                            <i class="bi bi-clipboard"></i> Copia
+                        </button>
+                    </div>
+                </div>
+                <div class="col-lg-5">
+                    <div class="d-flex justify-content-between align-items-center small fw-semibold mb-1">
+                        <span>Utilizzo Lotti Mensili</span>
+                        <span id="header-quota-text">0 / 0</span>
+                    </div>
+                    <div class="progress" style="height: 12px;" role="progressbar" aria-label="Utilizzo lotti mensili">
+                        <div id="header-quota-bar" class="progress-bar bg-success" style="width: 0%"></div>
+                    </div>
+                    <div id="header-quota-hint" class="form-text text-end">Piano corrente</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Schede principali -->
+    <ul class="nav nav-tabs mb-4" id="dashboardTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active"
+                    id="tab-lotti-btn"
+                    data-bs-toggle="tab"
+                    data-bs-target="#tab-lotti"
+                    type="button"
+                    role="tab">
+                <i class="bi bi-box-seam me-1"></i> Lotti e Certificazione
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link"
+                    id="tab-report-btn"
+                    data-bs-toggle="tab"
+                    data-bs-target="#tab-report"
+                    type="button"
+                    role="tab">
+                <i class="bi bi-graph-up-arrow me-1"></i> Report Mensile &amp; Gas Fees
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link"
+                    id="tab-profilo-btn"
+                    data-bs-toggle="tab"
+                    data-bs-target="#tab-profilo"
+                    type="button"
+                    role="tab">
+                <i class="bi bi-shield-check me-1"></i> Profilo, Piano SaaS e Audit Log
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content">
+        <!-- TAB 1: Lotti e Certificazione -->
+        <div class="tab-pane fade show active" id="tab-lotti" role="tabpanel">
+            <!-- Form Certifica Nuovo Lotto -->
+            <div class="card cc-card mb-4">
+                <div class="card-header bg-white border-bottom py-3">
+                    <h2 class="h6 fw-bold mb-0">
+                        <i class="bi bi-plus-circle-fill text-success me-1"></i> Certifica Nuovo Lotto (Single-Step Notarization)
+                    </h2>
+                </div>
+                <div class="card-body p-3 p-md-4">
+                    <div id="lotto-feedback" class="alert d-none" role="alert"></div>
+
+                    <!-- Anteprima immediata QR dopo notarizzazione 201 -->
+                    <div id="immediate-qr-box" class="alert alert-light border border-success d-none mb-3">
+                        <div class="row align-items-center g-3">
+                            <div class="col-auto text-center">
+                                <img id="immediate-qr-img"
+                                     src=""
+                                     alt="QR Code Lotto"
+                                     class="border rounded bg-white p-1"
+                                     style="width: 130px; height: 130px;">
+                            </div>
+                            <div class="col">
+                                <div class="fw-bold text-success mb-1">
+                                    <i class="bi bi-qr-code me-1"></i> QR Code pronto per l'etichetta (<span id="immediate-qr-code-label"></span>)
+                                </div>
+                                <p class="small text-muted mb-2">
+                                    Applica questo QR Code insieme al sigillo fisico <strong>Tamper-Evident</strong> sulla confezione.
+                                </p>
+                                <div class="d-flex flex-wrap gap-2">
+                                    <a id="immediate-qr-download" href="#" download="" class="btn btn-success btn-sm fw-semibold">
+                                        <i class="bi bi-download me-1"></i> Scarica PNG
+                                    </a>
+                                    <a id="immediate-b2c-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline-success btn-sm fw-semibold">
+                                        <i class="bi bi-box-arrow-up-right me-1"></i> Apri Verifica B2C
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <form id="create-lotto-form" novalidate>
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label for="lotto-codice" class="form-label fw-semibold">Codice Lotto *</label>
+                                <input type="text"
+                                       class="form-control"
+                                       id="lotto-codice"
+                                       placeholder="Es. LOTTO-2026-001"
+                                       maxlength="64"
+                                       required>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="lotto-tipo" class="form-label fw-semibold">Tipo di Formaggio *</label>
+                                <input type="text"
+                                       class="form-control"
+                                       id="lotto-tipo"
+                                       placeholder="Es. Burrata di Andria IGP"
+                                       maxlength="120"
+                                       required>
+                            </div>
+                            <div class="col-md-2">
+                                <label for="lotto-data" class="form-label fw-semibold">Data Produzione *</label>
+                                <input type="date"
+                                       class="form-control"
+                                       id="lotto-data"
+                                       required>
+                            </div>
+                            <div class="col-md-2">
+                                <label for="lotto-kg" class="form-label fw-semibold">Quantità (kg) *</label>
+                                <input type="number"
+                                       class="form-control"
+                                       id="lotto-kg"
+                                       step="0.01"
+                                       min="0.01"
+                                       placeholder="25.50"
+                                       required>
+                            </div>
+                            <div class="col-md-8">
+                                <label for="lotto-note" class="form-label fw-semibold">Note di produzione</label>
+                                <input type="text"
+                                       class="form-control"
+                                       id="lotto-note"
+                                       maxlength="1000"
+                                       placeholder="Es. Latte crudo locale, stagionatura 60 giorni">
+                            </div>
+                            <div class="col-md-4">
+                                <label for="lotto-totp" class="form-label fw-semibold">
+                                    Codice 2FA TOTP * <span class="badge bg-secondary-subtle text-secondary-emphasis">NFR-S3</span>
+                                </label>
+                                <input type="text"
+                                       class="form-control font-monospace"
+                                       id="lotto-totp"
+                                       inputmode="numeric"
+                                       pattern="\d{6}"
+                                       maxlength="6"
+                                       placeholder="6 cifre Authenticator"
+                                       required>
+                            </div>
+                        </div>
+                        <div class="mt-3 d-flex justify-content-end">
+                            <button type="submit" id="create-lotto-btn" class="btn btn-success fw-semibold px-4">
+                                <i class="bi bi-shield-lock me-1"></i> Calcola Hash e Notarizza On-Chain
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Ricerca e Tabella Lotti -->
+            <div class="card cc-card">
+                <div class="card-header bg-white border-bottom py-3">
+                    <div class="row align-items-center g-2">
+                        <div class="col-md-5">
+                            <h2 class="h6 fw-bold mb-0">
+                                <i class="bi bi-list-check text-success me-1"></i> Registro Lotti Certificati
+                            </h2>
+                        </div>
+                        <div class="col-md-7">
+                            <form id="search-lotti-form" class="input-group input-group-sm">
+                                <input type="search"
+                                       id="search-lotti-input"
+                                       class="form-control"
+                                       placeholder="Cerca per codice lotto o tipo formaggio...">
+                                <button class="btn btn-outline-success" type="submit">
+                                    <i class="bi bi-search"></i> Cerca
+                                </button>
+                                <button class="btn btn-outline-secondary" type="button" id="reset-search-btn">
+                                    Reset
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div id="lotti-list-error" class="alert alert-danger m-3 d-none" role="alert"></div>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light small text-uppercase text-muted">
+                            <tr>
+                                <th>Codice Lotto</th>
+                                <th>Prodotto</th>
+                                <th>Data</th>
+                                <th>Kg</th>
+                                <th>Stato</th>
+                                <th>Hash / TxHash</th>
+                                <th class="text-end">Azioni</th>
+                            </tr>
+                            </thead>
+                            <tbody id="lotti-tbody">
+                            <tr>
+                                <td colspan="7" class="text-center py-4 text-muted">Caricamento lotti in corso...</td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: Report Mensile & Gas Fees -->
+        <div class="tab-pane fade" id="tab-report" role="tabpanel">
+            <div class="card cc-card mb-4">
+                <div class="card-body p-3 p-md-4">
+                    <div class="row align-items-end g-3">
+                        <div class="col-sm-4 col-md-3">
+                            <label for="report-mese" class="form-label fw-semibold">Mese</label>
+                            <select id="report-mese" class="form-select">
+                                <option value="1">Gennaio</option>
+                                <option value="2">Febbraio</option>
+                                <option value="3">Marzo</option>
+                                <option value="4">Aprile</option>
+                                <option value="5">Maggio</option>
+                                <option value="6">Giugno</option>
+                                <option value="7">Luglio</option>
+                                <option value="8">Agosto</option>
+                                <option value="9">Settembre</option>
+                                <option value="10">Ottobre</option>
+                                <option value="11">Novembre</option>
+                                <option value="12">Dicembre</option>
+                            </select>
+                        </div>
+                        <div class="col-sm-4 col-md-2">
+                            <label for="report-anno" class="form-label fw-semibold">Anno</label>
+                            <input type="number" id="report-anno" class="form-control" min="2020" max="2100">
+                        </div>
+                        <div class="col-sm-4 col-md-3 d-grid">
+                            <button type="button" id="load-report-btn" class="btn btn-success fw-semibold">
+                                <i class="bi bi-arrow-clockwise me-1"></i> Carica Report
+                            </button>
+                        </div>
+                        <div class="col-md-4 text-md-end d-grid d-md-block">
+                            <button type="button" id="export-csv-btn" class="btn btn-outline-success fw-semibold">
+                                <i class="bi bi-filetype-csv me-1"></i> Esporta CSV Lotti del Mese
+                            </button>
+                        </div>
+                    </div>
+                    <div id="report-error" class="alert alert-danger mt-3 mb-0 d-none" role="alert"></div>
+                </div>
+            </div>
+
+            <div class="row g-3 mb-4">
+                <div class="col-sm-6 col-lg-3">
+                    <div class="card cc-card h-100 p-3">
+                        <div class="small text-muted fw-semibold text-uppercase">Lotti Notarizzati</div>
+                        <div id="kpi-notarizzati" class="fs-2 fw-bold text-success mt-1">0</div>
+                        <div id="kpi-totali-sub" class="small text-muted">su 0 lotti totali nel mese</div>
+                    </div>
+                </div>
+                <div class="col-sm-6 col-lg-3">
+                    <div class="card cc-card h-100 p-3">
+                        <div class="small text-muted fw-semibold text-uppercase">Lotti Pendenti / Falliti</div>
+                        <div id="kpi-pendenti" class="fs-2 fw-bold text-warning-emphasis mt-1">0</div>
+                        <div id="kpi-falliti-sub" class="small text-muted">0 falliti &bull; utilizzo piano: 0%</div>
+                    </div>
+                </div>
+                <div class="col-sm-6 col-lg-3">
+                    <div class="card cc-card h-100 p-3">
+                        <div class="small text-muted fw-semibold text-uppercase">Quantità Totale Certificata</div>
+                        <div id="kpi-kg" class="fs-2 fw-bold text-dark mt-1">0 kg</div>
+                        <div class="small text-muted">Somma lotti creati nel periodo</div>
+                    </div>
+                </div>
+                <div class="col-sm-6 col-lg-3">
+                    <div class="card cc-card h-100 p-3">
+                        <div class="small text-muted fw-semibold text-uppercase">Gas Fees Stimate (&euro;)</div>
+                        <div id="kpi-gas-eur" class="fs-2 fw-bold text-primary mt-1">0,0000 &euro;</div>
+                        <div id="kpi-gas-detail" class="small text-muted">0 gas &bull; media: 0,0000 &euro;/lotto</div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="nfr-s5-banner" class="alert alert-secondary d-flex align-items-center gap-2" role="alert">
+                <i class="bi bi-speedometer2 fs-5"></i>
+                <div id="nfr-s5-text">Verifica soglia economica NFR-S5 (&le; 0,01 &euro;/lotto) in attesa di dati.</div>
+            </div>
+        </div>
+
+        <!-- TAB 3: Profilo, Piano SaaS e Audit Log -->
+        <div class="tab-pane fade" id="tab-profilo" role="tabpanel">
+            <div class="row g-4 mb-4">
+                <div class="col-lg-5">
+                    <div class="card cc-card h-100">
+                        <div class="card-header bg-white border-bottom py-3">
+                            <h2 class="h6 fw-bold mb-0">
+                                <i class="bi bi-building text-success me-1"></i> Profilo &amp; Wallet Custodial
+                            </h2>
+                        </div>
+                        <div class="card-body">
+                            <dl class="row mb-0 small">
+                                <dt class="col-5 text-muted">Ragione Sociale</dt>
+                                <dd id="prof-ragione" class="col-7 fw-semibold">—</dd>
+                                <dt class="col-5 text-muted">Email</dt>
+                                <dd id="prof-email" class="col-7">—</dd>
+                                <dt class="col-5 text-muted">Partita IVA</dt>
+                                <dd id="prof-piva" class="col-7">—</dd>
+                                <dt class="col-5 text-muted">Località</dt>
+                                <dd id="prof-localita" class="col-7">—</dd>
+                                <dt class="col-5 text-muted">2FA TOTP</dt>
+                                <dd id="prof-totp" class="col-7">—</dd>
+                                <dt class="col-5 text-muted">Wallet Address</dt>
+                                <dd id="prof-wallet" class="col-7 cc-mono">—</dd>
+                            </dl>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-7">
+                    <div class="card cc-card h-100">
+                        <div class="card-header bg-white border-bottom py-3">
+                            <h2 class="h6 fw-bold mb-0">
+                                <i class="bi bi-layers text-success me-1"></i> Gestione Piano SaaS (FR-U4)
+                            </h2>
+                        </div>
+                        <div class="card-body">
+                            <div id="piano-feedback" class="alert d-none" role="alert"></div>
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <div class="cc-plan-card p-3 h-100 d-flex flex-column" data-plan="BASE">
+                                        <div class="fw-bold">BASE</div>
+                                        <div class="fs-5 fw-bold text-success my-1">29 &euro;/mese</div>
+                                        <div class="small text-muted mb-3 flex-grow-1">Fino a 100 lotti/mese</div>
+                                        <button type="button" class="btn btn-outline-success btn-sm w-100 select-plan-btn" data-plan="BASE">
+                                            Seleziona BASE
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="cc-plan-card p-3 h-100 d-flex flex-column" data-plan="PRO">
+                                        <div class="fw-bold">PRO</div>
+                                        <div class="fs-5 fw-bold text-success my-1">79 &euro;/mese</div>
+                                        <div class="small text-muted mb-3 flex-grow-1">Fino a 500 lotti/mese + branding B2C</div>
+                                        <button type="button" class="btn btn-outline-success btn-sm w-100 select-plan-btn" data-plan="PRO">
+                                            Seleziona PRO
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="cc-plan-card p-3 h-100 d-flex flex-column" data-plan="CONSORZIO">
+                                        <div class="fw-bold">CONSORZIO</div>
+                                        <div class="fs-5 fw-bold text-success my-1">169 &euro;/mese</div>
+                                        <div class="small text-muted mb-3 flex-grow-1">Fino a 2.500 lotti/mese + export audit</div>
+                                        <button type="button" class="btn btn-outline-success btn-sm w-100 select-plan-btn" data-plan="CONSORZIO">
+                                            Seleziona CONSORZIO
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tabella Audit Log -->
+            <div class="card cc-card">
+                <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                    <h2 class="h6 fw-bold mb-0">
+                        <i class="bi bi-journal-lock text-success me-1"></i> Audit Log Sicurezza KMS / 2FA (FR-S6)
+                    </h2>
+                    <button type="button" id="refresh-audit-btn" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-arrow-clockwise me-1"></i> Aggiorna
+                    </button>
+                </div>
+                <div class="card-body p-0">
+                    <div id="audit-error" class="alert alert-danger m-3 d-none" role="alert"></div>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead class="table-light small text-uppercase text-muted">
+                            <tr>
+                                <th>Timestamp</th>
+                                <th>Azione</th>
+                                <th>Esito</th>
+                                <th>Codice Lotto</th>
+                                <th>Wallet / TxHash</th>
+                            </tr>
+                            </thead>
+                            <tbody id="audit-tbody">
+                            <tr>
+                                <td colspan="5" class="text-center py-4 text-muted">Caricamento audit log...</td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<!-- Modale QR Code -->
+<div class="modal fade" id="qrModal" tabindex="-1" aria-labelledby="qrModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-success text-white">
+                <h2 class="modal-title h6 fw-bold mb-0" id="qrModalTitle">
+                    <i class="bi bi-qr-code me-1"></i> QR Code Lotto
+                </h2>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Chiudi"></button>
+            </div>
+            <div class="modal-body text-center p-4">
+                <img id="modal-qr-img" src="" alt="QR Code Lotto" class="img-fluid border rounded p-2 mb-3" style="max-width: 260px;">
+                <div class="alert alert-info text-start small mb-0">
+                    <i class="bi bi-patch-check-fill me-1"></i>
+                    <strong>Promemoria Sigillo Tamper-Evident (NFR-S4):</strong> applica il QR Code sull'etichetta
+                    insieme al sigillo fisico anti-manomissione per garantire l'associazione univoca con la confezione.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <a id="modal-b2c-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline-success btn-sm">
+                    <i class="bi bi-box-arrow-up-right me-1"></i> Verifica B2C
+                </a>
+                <a id="modal-qr-download" href="#" download="" class="btn btn-success btn-sm fw-semibold">
+                    <i class="bi bi-download me-1"></i> Scarica PNG
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<footer class="py-3 text-center text-muted small border-top bg-white">
+    <div class="container">
+        CheeseChain &mdash; Dashboard B2B Multi-Tenant (FR-U2, FR-U4, FR-U5, FR-S6)
+    </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+        integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
+        crossorigin="anonymous"></script>
+<script>
+    (function () {
+        const TOKEN_KEY = "cheesechain_jwt";
+        const jwt = localStorage.getItem(TOKEN_KEY);
+
+        if (!jwt || jwt.trim() === "") {
+            localStorage.removeItem(TOKEN_KEY);
+            window.location.replace("login.html");
+            return;
+        }
+
+        let currentProfile = null;
+        let allLottiCache = [];
+        let immediateQrObjectUrl = null;
+        let modalQrObjectUrl = null;
+        const qrModal = new bootstrap.Modal(document.getElementById("qrModal"));
+
+        const now = new Date();
+        document.getElementById("lotto-data").value = now.toISOString().slice(0, 10);
+        document.getElementById("report-mese").value = String(now.getMonth() + 1);
+        document.getElementById("report-anno").value = String(now.getFullYear());
+
+        function clearSessionAndRedirect() {
+            localStorage.removeItem(TOKEN_KEY);
+            window.location.replace("login.html");
+        }
+
+        document.getElementById("logout-btn").addEventListener("click", clearSessionAndRedirect);
+
+        async function parseErrorJson(response, fallback) {
+            try {
+                const data = await response.json();
+                if (!data) return { message: fallback, raw: null };
+                let msg = data.message || data.error || fallback;
+                if (data.fieldErrors && typeof data.fieldErrors === "object") {
+                    const details = Object.entries(data.fieldErrors)
+                        .map(([field, err]) => field + ": " + err)
+                        .join(" | ");
+                    if (details) {
+                        msg += " (" + details + ")";
+                    }
+                }
+                return { message: msg, raw: data };
+            } catch (_) {
+                return { message: fallback + " (HTTP " + response.status + ")", raw: null };
+            }
+        }
+
+        async function apiFetch(url, options = {}) {
+            const headers = new Headers(options.headers || {});
+            headers.set("Authorization", "Bearer " + jwt);
+            if (!headers.has("Accept") && options.responseType !== "blob") {
+                headers.set("Accept", "application/json");
+            }
+
+            const response = await fetch(url, { ...options, headers });
+
+            if (response.status === 401) {
+                const parsed = await parseErrorJson(response, "Sessione scaduta");
+                const isTotpNotarizeError = url === "/api/lotti"
+                    && (options.method || "GET").toUpperCase() === "POST"
+                    && parsed.raw
+                    && typeof parsed.raw.message === "string"
+                    && parsed.raw.message.toLowerCase().includes("totp");
+
+                if (!isTotpNotarizeError) {
+                    clearSessionAndRedirect();
+                    throw new Error("UNAUTHORIZED_REDIRECT");
+                }
+                const err = new Error(parsed.message);
+                err.status = 401;
+                throw err;
+            }
+
+            return response;
+        }
+
+        function showAlert(el, type, text) {
+            el.className = "alert alert-" + type;
+            el.textContent = text;
+            el.classList.remove("d-none");
+        }
+
+        function hideAlert(el) {
+            el.classList.add("d-none");
+            el.textContent = "";
+        }
+
+        function formatDateIt(isoDate) {
+            if (!isoDate) return "—";
+            const parts = isoDate.split("-");
+            if (parts.length !== 3) return isoDate;
+            return parts[2] + "/" + parts[1] + "/" + parts[0];
+        }
+
+        function formatDateTimeIt(isoDateTime) {
+            if (!isoDateTime) return "—";
+            const d = new Date(isoDateTime);
+            if (Number.isNaN(d.getTime())) return isoDateTime;
+            return d.toLocaleString("it-IT", { dateStyle: "short", timeStyle: "medium" });
+        }
+
+        function shortHex(hex) {
+            if (!hex) return "—";
+            if (hex.length <= 16) return hex;
+            return hex.slice(0, 10) + "..." + hex.slice(-6);
+        }
+
+        async function fetchQrBlobUrl(codiceLotto) {
+            const resp = await apiFetch("/api/lotti/" + encodeURIComponent(codiceLotto) + "/qr", {
+                method: "GET",
+                responseType: "blob"
+            });
+            if (!resp.ok) {
+                const parsed = await parseErrorJson(resp, "Impossibile scaricare il QR Code");
+                throw new Error(parsed.message);
+            }
+            const blob = await resp.blob();
+            return URL.createObjectURL(blob);
+        }
+
+        async function openQrModal(codiceLotto) {
+            try {
+                if (modalQrObjectUrl) {
+                    URL.revokeObjectURL(modalQrObjectUrl);
+                    modalQrObjectUrl = null;
+                }
+                modalQrObjectUrl = await fetchQrBlobUrl(codiceLotto);
+                document.getElementById("qrModalTitle").textContent = "QR Code Lotto " + codiceLotto;
+                document.getElementById("modal-qr-img").src = modalQrObjectUrl;
+                const downloadLink = document.getElementById("modal-qr-download");
+                downloadLink.href = modalQrObjectUrl;
+                downloadLink.download = "qr-" + codiceLotto + ".png";
+                document.getElementById("modal-b2c-link").href = "verifica.html?codice=" + encodeURIComponent(codiceLotto);
+                qrModal.show();
+            } catch (err) {
+                if (err.message !== "UNAUTHORIZED_REDIRECT") {
+                    showAlert(document.getElementById("lotti-list-error"), "danger", err.message);
+                }
+            }
+        }
+
+        async function loadProfilo() {
+            const resp = await apiFetch("/api/caseificio/me");
+            if (!resp.ok) {
+                const parsed = await parseErrorJson(resp, "Errore nel caricamento del profilo");
+                throw new Error(parsed.message);
+            }
+            const p = await resp.json();
+            currentProfile = p;
+
+            document.getElementById("header-ragione-sociale").textContent = p.ragioneSociale;
+            document.getElementById("header-wallet").textContent = p.walletAddress || "—";
+
+            const pianoBadge = document.getElementById("header-piano-badge");
+            pianoBadge.textContent = "Piano " + p.pianoSaas;
+            pianoBadge.className = "badge rounded-pill px-3 py-2 " + (
+                p.pianoSaas === "CONSORZIO" ? "text-bg-warning" :
+                    p.pianoSaas === "PRO" ? "text-bg-primary" : "text-bg-success"
+            );
+
+            const used = Number(p.lottiMeseCorrente || 0);
+            const limit = Number(p.limiteLottiMensili || 100);
+            const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
+            document.getElementById("header-quota-text").textContent = used + " / " + limit + " lotti (" + pct + "%)";
+            const bar = document.getElementById("header-quota-bar");
+            bar.style.width = pct + "%";
+            bar.className = "progress-bar " + (pct >= 90 ? "bg-danger" : pct >= 70 ? "bg-warning" : "bg-success");
+            document.getElementById("header-quota-hint").textContent =
+                "Canone " + p.canoneMensileEur + " €/mese • Limite mensile " + limit + " lotti";
+
+            // Tab Profilo
+            document.getElementById("prof-ragione").textContent = p.ragioneSociale || "—";
+            document.getElementById("prof-email").textContent = p.email || "—";
+            document.getElementById("prof-piva").textContent = p.partitaIva || "Non specificata";
+            document.getElementById("prof-localita").textContent = p.localita || "Non specificata";
+            document.getElementById("prof-totp").innerHTML = p.totpEnabled
+                ? '<span class="badge text-bg-success">Attiva (RFC 6238)</span>'
+                : '<span class="badge text-bg-secondary">Disattiva</span>';
+            document.getElementById("prof-wallet").textContent = p.walletAddress || "—";
+
+            document.querySelectorAll(".cc-plan-card").forEach(card => {
+                const plan = card.dataset.plan;
+                const active = plan === p.pianoSaas;
+                card.classList.toggle("cc-plan-active", active);
+                const btn = card.querySelector(".select-plan-btn");
+                btn.disabled = active;
+                btn.textContent = active ? "Piano Attuale" : "Passa a " + plan;
+                btn.className = "btn btn-sm w-100 select-plan-btn " + (active ? "btn-success" : "btn-outline-success");
+            });
+        }
+
+        function createStatusBadge(stato) {
+            const span = document.createElement("span");
+            span.className = "badge rounded-pill ";
+            if (stato === "NOTARIZED") {
+                span.className += "text-bg-success";
+                span.textContent = "NOTARIZED";
+            } else if (stato === "PENDING_ONCHAIN") {
+                span.className += "text-bg-warning";
+                span.textContent = "PENDING_ONCHAIN";
+            } else {
+                span.className += "text-bg-danger";
+                span.textContent = "FAILED";
+            }
+            return span;
+        }
+
+        function renderLottiTable(lotti) {
+            const tbody = document.getElementById("lotti-tbody");
+            tbody.innerHTML = "";
+
+            if (!lotti || lotti.length === 0) {
+                const tr = document.createElement("tr");
+                const td = document.createElement("td");
+                td.colSpan = 7;
+                td.className = "text-center py-4 text-muted";
+                td.textContent = "Nessun lotto trovato.";
+                tr.appendChild(td);
+                tbody.appendChild(tr);
+                return;
+            }
+
+            lotti.forEach(lotto => {
+                const tr = document.createElement("tr");
+
+                const tdCodice = document.createElement("td");
+                tdCodice.className = "fw-semibold";
+                tdCodice.textContent = lotto.codiceLotto;
+
+                const tdTipo = document.createElement("td");
+                tdTipo.textContent = lotto.tipoFormaggio;
+
+                const tdData = document.createElement("td");
+                tdData.className = "small";
+                tdData.textContent = formatDateIt(lotto.dataProduzione);
+
+                const tdKg = document.createElement("td");
+                tdKg.textContent = Number(lotto.quantitaKg).toFixed(2) + " kg";
+
+                const tdStato = document.createElement("td");
+                tdStato.appendChild(createStatusBadge(lotto.stato));
+
+                const tdHash = document.createElement("td");
+                tdHash.className = "cc-mono small";
+                const divSha = document.createElement("div");
+                divSha.title = lotto.dataHashSha256 || "";
+                divSha.textContent = "SHA: " + shortHex(lotto.dataHashSha256);
+                const divTx = document.createElement("div");
+                divTx.className = "text-muted";
+                divTx.title = lotto.txHash || "";
+                divTx.textContent = "TX: " + (lotto.txHash ? shortHex(lotto.txHash) : "In attesa");
+                tdHash.appendChild(divSha);
+                tdHash.appendChild(divTx);
+
+                const tdAzioni = document.createElement("td");
+                tdAzioni.className = "text-end text-nowrap";
+
+                const btnGroup = document.createElement("div");
+                btnGroup.className = "d-inline-flex gap-1";
+
+                const qrBtn = document.createElement("button");
+                qrBtn.type = "button";
+                qrBtn.className = "btn btn-outline-success btn-sm";
+                qrBtn.innerHTML = '<i class="bi bi-qr-code"></i> QR';
+                qrBtn.title = "Visualizza e scarica QR Code";
+                qrBtn.addEventListener("click", () => openQrModal(lotto.codiceLotto));
+                btnGroup.appendChild(qrBtn);
+
+                const b2cLink = document.createElement("a");
+                b2cLink.href = "verifica.html?codice=" + encodeURIComponent(lotto.codiceLotto);
+                b2cLink.target = "_blank";
+                b2cLink.rel = "noopener noreferrer";
+                b2cLink.className = "btn btn-outline-secondary btn-sm";
+                b2cLink.innerHTML = '<i class="bi bi-box-arrow-up-right"></i> Verifica B2C';
+                btnGroup.appendChild(b2cLink);
+
+                if (lotto.stato === "PENDING_ONCHAIN" || lotto.stato === "FAILED") {
+                    const retryBtn = document.createElement("button");
+                    retryBtn.type = "button";
+                    retryBtn.className = "btn btn-warning btn-sm fw-semibold";
+                    retryBtn.innerHTML = '<i class="bi bi-arrow-clockwise"></i> Riprova On-Chain';
+                    retryBtn.addEventListener("click", () => handleRetryLotto(lotto.codiceLotto, retryBtn));
+                    btnGroup.appendChild(retryBtn);
+                }
+
+                tdAzioni.appendChild(btnGroup);
+
+                tr.appendChild(tdCodice);
+                tr.appendChild(tdTipo);
+                tr.appendChild(tdData);
+                tr.appendChild(tdKg);
+                tr.appendChild(tdStato);
+                tr.appendChild(tdHash);
+                tr.appendChild(tdAzioni);
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function loadLotti(query = "") {
+            const errEl = document.getElementById("lotti-list-error");
+            hideAlert(errEl);
+            const url = query && query.trim() !== ""
+                ? "/api/lotti?q=" + encodeURIComponent(query.trim())
+                : "/api/lotti";
+
+            const resp = await apiFetch(url);
+            if (!resp.ok) {
+                const parsed = await parseErrorJson(resp, "Errore durante il caricamento dei lotti");
+                showAlert(errEl, "danger", parsed.message);
+                return;
+            }
+            const data = await resp.json();
+            if (!query || query.trim() === "") {
+                allLottiCache = data;
+            }
+            renderLottiTable(data);
+        }
+
+        async function handleRetryLotto(codiceLotto, btn) {
+            const feedback = document.getElementById("lotto-feedback");
+            hideAlert(feedback);
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+
+            try {
+                const resp = await apiFetch("/api/lotti/" + encodeURIComponent(codiceLotto) + "/retry", {
+                    method: "POST"
+                });
+
+                if (resp.status === 200) {
+                    const data = await resp.json();
+                    showAlert(feedback, "success", data.messaggio || "Notarizzazione completata con successo!");
+                } else if (resp.status === 202) {
+                    const data = await resp.json();
+                    showAlert(feedback, "warning", data.messaggio || "Nodo RPC ancora non disponibile.");
+                } else {
+                    const parsed = await parseErrorJson(resp, "Errore durante il retry on-chain");
+                    showAlert(feedback, "danger", parsed.message);
+                }
+
+                await Promise.all([
+                    loadLotti(document.getElementById("search-lotti-input").value),
+                    loadProfilo(),
+                    loadReport(),
+                    loadAudit()
+                ]);
+            } catch (err) {
+                if (err.message !== "UNAUTHORIZED_REDIRECT") {
+                    showAlert(feedback, "danger", err.message || "Errore di rete durante il retry.");
+                }
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        async function loadReport() {
+            const errEl = document.getElementById("report-error");
+            hideAlert(errEl);
+            const mese = document.getElementById("report-mese").value;
+            const anno = document.getElementById("report-anno").value;
+
+            const resp = await apiFetch("/api/report/mensile?anno=" + encodeURIComponent(anno) + "&mese=" + encodeURIComponent(mese));
+            if (!resp.ok) {
+                const parsed = await parseErrorJson(resp, "Errore durante il caricamento del report");
+                showAlert(errEl, "danger", parsed.message);
+                return;
+            }
+            const r = await resp.json();
+
+            document.getElementById("kpi-notarizzati").textContent = r.lottiNotarizzati;
+            document.getElementById("kpi-totali-sub").textContent = "su " + r.lottiTotaliMese + " lotti totali nel mese";
+            document.getElementById("kpi-pendenti").textContent = r.lottiPendenti + " / " + r.lottiFalliti;
+            document.getElementById("kpi-falliti-sub").textContent =
+                "Utilizzo piano " + r.pianoSaas + ": " + Number(r.percentualeUtilizzoPiano).toFixed(2) + "%";
+            document.getElementById("kpi-kg").textContent = Number(r.quantitaTotaleKg).toFixed(2) + " kg";
+
+            const totGasEur = Number(r.costoTotaleGasEur || 0);
+            const avgGasEur = Number(r.costoMedioGasPerLottoEur || 0);
+            document.getElementById("kpi-gas-eur").textContent = totGasEur.toFixed(4) + " €";
+            document.getElementById("kpi-gas-detail").textContent =
+                (r.totaleGasUsed || 0) + " gas • media: " + avgGasEur.toFixed(4) + " €/lotto";
+
+            const banner = document.getElementById("nfr-s5-banner");
+            const bannerText = document.getElementById("nfr-s5-text");
+            if (r.lottiNotarizzati === 0) {
+                banner.className = "alert alert-secondary d-flex align-items-center gap-2";
+                bannerText.textContent = "Nessun lotto notarizzato nel mese selezionato per valutare la soglia NFR-S5 (≤ 0,01 €/lotto).";
+            } else if (avgGasEur <= 0.01) {
+                banner.className = "alert alert-success d-flex align-items-center gap-2";
+                bannerText.textContent = "Sostenibilità economica NFR-S5 rispettata: costo medio " + avgGasEur.toFixed(4) + " €/lotto (soglia ≤ 0,0100 €/lotto).";
+            } else {
+                banner.className = "alert alert-danger d-flex align-items-center gap-2";
+                bannerText.textContent = "Attenzione NFR-S5: costo medio " + avgGasEur.toFixed(4) + " €/lotto superiore alla soglia target di 0,0100 €/lotto.";
+            }
+        }
+
+        function escapeCsvCell(value) {
+            const str = value === null || value === undefined ? "" : String(value);
+            return '"' + str.replace(/"/g, '""') + '"';
+        }
+
+        async function exportMonthlyCsv() {
+            const mese = Number(document.getElementById("report-mese").value);
+            const anno = Number(document.getElementById("report-anno").value);
+
+            const resp = await apiFetch("/api/lotti");
+            if (!resp.ok) {
+                const parsed = await parseErrorJson(resp, "Impossibile esportare i lotti");
+                showAlert(document.getElementById("report-error"), "danger", parsed.message);
+                return;
+            }
+            const lotti = await resp.json();
+            allLottiCache = lotti;
+
+            const filtered = lotti.filter(l => {
+                if (!l.createdAt) return false;
+                const d = new Date(l.createdAt);
+                return d.getFullYear() === anno && (d.getMonth() + 1) === mese;
+            });
+
+            const header = [
+                "Codice Lotto", "Tipo Formaggio", "Data Produzione", "Quantita Kg",
+                "Stato", "Hash SHA-256", "TxHash", "Gas Used", "Gas Cost EUR", "Creato Il"
+            ];
+            const rows = [header.map(escapeCsvCell).join(";")];
+
+            filtered.forEach(l => {
+                rows.push([
+                    l.codiceLotto,
+                    l.tipoFormaggio,
+                    l.dataProduzione,
+                    l.quantitaKg,
+                    l.stato,
+                    l.dataHashSha256,
+                    l.txHash || "",
+                    l.gasUsed !== null && l.gasUsed !== undefined ? l.gasUsed : "",
+                    l.gasCostEur !== null && l.gasCostEur !== undefined ? l.gasCostEur : "",
+                    l.createdAt || ""
+                ].map(escapeCsvCell).join(";"));
+            });
+
+            const csvContent = "\uFEFF" + rows.join("\r\n");
+            const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "cheesechain-report-" + anno + "-" + String(mese).padStart(2, "0") + ".csv";
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        async function loadAudit() {
+            const errEl = document.getElementById("audit-error");
+            hideAlert(errEl);
+            const resp = await apiFetch("/api/audit");
+            if (!resp.ok) {
+                const parsed = await parseErrorJson(resp, "Errore nel caricamento Audit Log");
+                showAlert(errEl, "danger", parsed.message);
+                return;
+            }
+            const logs = await resp.json();
+            const tbody = document.getElementById("audit-tbody");
+            tbody.innerHTML = "";
+
+            if (!logs || logs.length === 0) {
+                const tr = document.createElement("tr");
+                const td = document.createElement("td");
+                td.colSpan = 5;
+                td.className = "text-center py-4 text-muted";
+                td.textContent = "Nessun evento registrato.";
+                tr.appendChild(td);
+                tbody.appendChild(tr);
+                return;
+            }
+
+            logs.forEach(log => {
+                const tr = document.createElement("tr");
+
+                const tdTime = document.createElement("td");
+                tdTime.className = "small text-nowrap";
+                tdTime.textContent = formatDateTimeIt(log.timestamp);
+
+                const tdAzione = document.createElement("td");
+                tdAzione.className = "fw-semibold small";
+                tdAzione.textContent = log.azione;
+
+                const tdEsito = document.createElement("td");
+                const badge = document.createElement("span");
+                badge.className = "badge " + (log.esito === "SUCCESS" ? "text-bg-success" : "text-bg-danger");
+                badge.textContent = log.esito;
+                tdEsito.appendChild(badge);
+
+                const tdLotto = document.createElement("td");
+                tdLotto.className = "small";
+                tdLotto.textContent = log.codiceLotto || "—";
+
+                const tdWalletTx = document.createElement("td");
+                tdWalletTx.className = "cc-mono small";
+                tdWalletTx.textContent = (log.walletAddress ? shortHex(log.walletAddress) : "—")
+                    + (log.txHash ? " | TX: " + shortHex(log.txHash) : "");
+
+                tr.appendChild(tdTime);
+                tr.appendChild(tdAzione);
+                tr.appendChild(tdEsito);
+                tr.appendChild(tdLotto);
+                tr.appendChild(tdWalletTx);
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Event Listeners
+        document.getElementById("copy-header-wallet-btn").addEventListener("click", async function () {
+            if (!currentProfile || !currentProfile.walletAddress) return;
+            try {
+                await navigator.clipboard.writeText(currentProfile.walletAddress);
+                this.innerHTML = '<i class="bi bi-check-lg text-success"></i> Copiato';
+                setTimeout(() => {
+                    this.innerHTML = '<i class="bi bi-clipboard"></i> Copia';
+                }, 1800);
+            } catch (_) {
+                // ignore
+            }
+        });
+
+        document.getElementById("create-lotto-form").addEventListener("submit", async function (event) {
+            event.preventDefault();
+            const feedback = document.getElementById("lotto-feedback");
+            const qrPreviewBox = document.getElementById("immediate-qr-box");
+            const submitBtn = document.getElementById("create-lotto-btn");
+            hideAlert(feedback);
+            qrPreviewBox.classList.add("d-none");
+
+            const payload = {
+                codiceLotto: document.getElementById("lotto-codice").value.trim(),
+                tipoFormaggio: document.getElementById("lotto-tipo").value.trim(),
+                dataProduzione: document.getElementById("lotto-data").value,
+                quantitaKg: Number(document.getElementById("lotto-kg").value),
+                note: document.getElementById("lotto-note").value.trim() || null,
+                totpCode: document.getElementById("lotto-totp").value.trim()
+            };
+
+            if (!payload.codiceLotto || !payload.tipoFormaggio || !payload.dataProduzione || !payload.quantitaKg || !payload.totpCode) {
+                showAlert(feedback, "danger", "Compila tutti i campi obbligatori e inserisci il codice 2FA TOTP.");
+                return;
+            }
+
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Notarizzazione in corso...';
+
+            try {
+                const resp = await apiFetch("/api/lotti", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+
+                if (resp.status === 201) {
+                    const created = await resp.json();
+                    showAlert(feedback, "success", created.messaggio || "Lotto notarizzato con successo su blockchain!");
+                    document.getElementById("lotto-totp").value = "";
+                    document.getElementById("lotto-codice").value = "";
+                    document.getElementById("lotto-note").value = "";
+
+                    try {
+                        if (immediateQrObjectUrl) {
+                            URL.revokeObjectURL(immediateQrObjectUrl);
+                        }
+                        immediateQrObjectUrl = await fetchQrBlobUrl(created.codiceLotto);
+                        document.getElementById("immediate-qr-img").src = immediateQrObjectUrl;
+                        document.getElementById("immediate-qr-code-label").textContent = created.codiceLotto;
+                        const dl = document.getElementById("immediate-qr-download");
+                        dl.href = immediateQrObjectUrl;
+                        dl.download = "qr-" + created.codiceLotto + ".png";
+                        document.getElementById("immediate-b2c-link").href =
+                            "verifica.html?codice=" + encodeURIComponent(created.codiceLotto);
+                        qrPreviewBox.classList.remove("d-none");
+                    } catch (_) {
+                        // Il QR resta comunque scaricabile dalla tabella
+                    }
+                } else if (resp.status === 202) {
+                    const pending = await resp.json();
+                    showAlert(
+                        feedback,
+                        "warning",
+                        pending.messaggio || "Lotto salvato in stato PENDING_ONCHAIN: nodo blockchain momentaneamente non raggiungibile. Usa 'Riprova On-Chain' dalla tabella."
+                    );
+                    document.getElementById("lotto-totp").value = "";
+                } else {
+                    const parsed = await parseErrorJson(resp, "Errore durante la creazione del lotto");
+                    showAlert(feedback, "danger", parsed.message);
+                    return;
+                }
+
+                await Promise.all([
+                    loadLotti(document.getElementById("search-lotti-input").value),
+                    loadProfilo(),
+                    loadReport(),
+                    loadAudit()
+                ]);
+            } catch (err) {
+                if (err.message !== "UNAUTHORIZED_REDIRECT") {
+                    showAlert(feedback, "danger", err.message || "Errore durante la notarizzazione del lotto.");
+                }
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '<i class="bi bi-shield-lock me-1"></i> Calcola Hash e Notarizza On-Chain';
+            }
+        });
+
+        document.getElementById("search-lotti-form").addEventListener("submit", function (event) {
+            event.preventDefault();
+            loadLotti(document.getElementById("search-lotti-input").value);
+        });
+
+        document.getElementById("reset-search-btn").addEventListener("click", function () {
+            document.getElementById("search-lotti-input").value = "";
+            loadLotti("");
+        });
+
+        document.getElementById("load-report-btn").addEventListener("click", loadReport);
+        document.getElementById("export-csv-btn").addEventListener("click", exportMonthlyCsv);
+        document.getElementById("refresh-audit-btn").addEventListener("click", loadAudit);
+
+        document.querySelectorAll(".select-plan-btn").forEach(btn => {
+            btn.addEventListener("click", async function () {
+                const nuovoPiano = this.dataset.plan;
+                const pianoFeedback = document.getElementById("piano-feedback");
+                hideAlert(pianoFeedback);
+
+                try {
+                    const resp = await apiFetch("/api/caseificio/piano", {
+                        method: "PUT",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ pianoSaas: nuovoPiano })
+                    });
+                    if (!resp.ok) {
+                        const parsed = await parseErrorJson(resp, "Errore durante l'aggiornamento del piano");
+                        showAlert(pianoFeedback, "danger", parsed.message);
+                        return;
+                    }
+                    showAlert(pianoFeedback, "success", "Piano SaaS aggiornato con successo a " + nuovoPiano + ".");
+                    await Promise.all([loadProfilo(), loadReport(), loadAudit()]);
+                } catch (err) {
+                    if (err.message !== "UNAUTHORIZED_REDIRECT") {
+                        showAlert(pianoFeedback, "danger", err.message || "Errore di rete.");
+                    }
+                }
+            });
+        });
+
+        // Inizializzazione parallela dei dati
+        Promise.all([loadProfilo(), loadLotti(""), loadReport(), loadAudit()]).catch(err => {
+            if (err && err.message !== "UNAUTHORIZED_REDIRECT") {
+                showAlert(document.getElementById("lotti-list-error"), "danger", err.message);
+            }
+        });
+    })();
+</script>
+</body>
+</html>

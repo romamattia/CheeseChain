@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
+import java.util.Base64;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -46,5 +47,23 @@ class QrCodeServiceTest {
         Result decoded = new QRCodeReader().decode(bitmap);
 
         assertThat(decoded.getText()).isEqualTo("http://localhost:8080/verifica.html?codice=LOTTO-2026-001");
+    }
+
+    @Test
+    void generaQrCodeBase64ValidoPerSetupTotp() throws Exception {
+        String otpAuthUri = "otpauth://totp/CheeseChain:test@caseificio.it?secret=JBSWY3DPEHPK3PXP&issuer=CheeseChain";
+        String dataUri = qrCodeService.generaQrCodeBase64(otpAuthUri);
+
+        assertThat(dataUri).startsWith("data:image/png;base64,");
+        String base64Part = dataUri.substring("data:image/png;base64,".length());
+        byte[] pngBytes = Base64.getDecoder().decode(base64Part);
+
+        BufferedImage image = ImageIO.read(new ByteArrayInputStream(pngBytes));
+        assertThat(image).isNotNull();
+        LuminanceSource source = new BufferedImageLuminanceSource(image);
+        BinaryBitmap bitmap = new BinaryBitmap(new HybridBinarizer(source));
+        Result decoded = new QRCodeReader().decode(bitmap);
+
+        assertThat(decoded.getText()).isEqualTo(otpAuthUri);
     }
 }

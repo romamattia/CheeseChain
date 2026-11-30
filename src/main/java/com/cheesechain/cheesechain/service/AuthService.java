@@ -27,6 +27,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final KmsService kmsService;
     private final TotpService totpService;
+    private final QrCodeService qrCodeService;
     private final JwtService jwtService;
     private final AuditLogService auditLogService;
 
@@ -43,6 +44,7 @@ public class AuthService {
         KmsService.CustodialWallet wallet = kmsService.generateCustodialWallet();
         String totpSecret = totpService.generateSecret();
         String totpUri = totpService.buildOtpAuthUri(normalizedEmail, totpSecret);
+        String totpQrBase64 = qrCodeService.generaQrCodeBase64(totpUri);
 
         Caseificio caseificio = Caseificio.builder()
                 .ragioneSociale(request.ragioneSociale().trim())
@@ -69,7 +71,8 @@ public class AuthService {
                 saved.getPianoSaas(),
                 saved.getWalletAddress(),
                 totpSecret,
-                totpUri
+                totpUri,
+                totpQrBase64
         );
     }
 

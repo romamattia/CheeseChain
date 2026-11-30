@@ -12,6 +12,10 @@ spring.jpa.show-sql=true
 # Chiave master AES-256 (Base64 a 32 byte / 256 bit) per cifratura wallet custodial KMS (Blocco 2)
 cheesechain.kms.master-key=SOSTITUISCI_CON_CHIAVE_BASE64_32_BYTE
 
+# Segreto JWT (minimo 32 byte / 256 bit in Base64 o testo UTF-8 >= 32 caratteri) e durata in millisecondi
+cheesechain.jwt.secret=SOSTITUISCI_CON_SEGRETO_JWT_ALMENO_32_CARATTERI
+cheesechain.jwt.expiration-ms=86400000
+
 # Configurazione Blockchain locale (mock oppure rpc verso Ganache / Testnet)
 cheesechain.blockchain.mode=mock
 cheesechain.blockchain.rpc-url=http://127.0.0.1:7545

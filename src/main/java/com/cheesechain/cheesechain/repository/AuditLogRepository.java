@@ -11,4 +11,6 @@ import java.util.List;
 public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
 
     List<AuditLog> findByCaseificioIdOrderByTimestampDesc(Long caseificioId);
+
+    List<AuditLog> findByCaseificioIdOrderByTimestampDescIdDesc(Long caseificioId);
 }

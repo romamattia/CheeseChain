@@ -4,6 +4,7 @@ import com.cheesechain.cheesechain.model.Caseificio;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -30,6 +31,12 @@ public class JwtService {
                       @Value("${cheesechain.jwt.expiration-ms:86400000}") long expirationMs) {
         this.jwtSecret = jwtSecret;
         this.expirationMs = expirationMs;
+    }
+
+    /** Controlla il segreto JWT all'avvio: meglio non partire che fallire al primo login. */
+    @PostConstruct
+    void validaSegreto() {
+        resolveSigningKey();
     }
 
     /**

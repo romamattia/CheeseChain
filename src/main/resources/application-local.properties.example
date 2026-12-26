@@ -9,6 +9,7 @@ spring.datasource.password=SOSTITUISCI_CON_PASSWORD_LOCALE
 # Mostra query SQL in sviluppo locale (opzionale)
 spring.jpa.show-sql=true
 
+# ATTENZIONE: con chiave KMS o segreto JWT mancanti o non validi l'applicazione non si avvia
 # Chiave master AES-256 (Base64 a 32 byte / 256 bit) per cifratura wallet custodial KMS (Blocco 2)
 cheesechain.kms.master-key=SOSTITUISCI_CON_CHIAVE_BASE64_32_BYTE
 
@@ -16,13 +17,17 @@ cheesechain.kms.master-key=SOSTITUISCI_CON_CHIAVE_BASE64_32_BYTE
 cheesechain.jwt.secret=SOSTITUISCI_CON_SEGRETO_JWT_ALMENO_32_CARATTERI
 cheesechain.jwt.expiration-ms=86400000
 
-# Configurazione Blockchain locale (mock oppure real verso Ganache / Testnet)
+# Configurazione Blockchain locale: mock oppure real (verso Ganache / Testnet). Ogni altro valore blocca l'avvio
 cheesechain.blockchain.mode=mock
 cheesechain.blockchain.rpc-url=http://127.0.0.1:7545
 cheesechain.blockchain.contract-address=0x0000000000000000000000000000000000000000
 cheesechain.blockchain.chain-id=1337
 # Opzionale: chiave privata del wallet sponsor per top-up automatico gas su Ganache/Testnet (NFR-U1)
 cheesechain.blockchain.sponsor-private-key=
+# Prezzo in EUR della moneta nativa (ETH; su Polygon il prezzo di POL), usato in modalità real:
+# costo in euro = gas usato x prezzo effettivo del gas x questo cambio. Valore di esempio da aggiornare
+cheesechain.blockchain.eth-eur-rate=3000
+# Costo stimato per lotto, usato solo in modalità mock
 cheesechain.blockchain.estimated-gas-cost-eur=0.003
 # Opzionale: URL base dell'explorer per link pubblico txHash (vuoto in mock, es. https://sepolia.etherscan.io/tx/ o https://amoy.polygonscan.com/tx/)
 cheesechain.blockchain.explorer-tx-base-url=

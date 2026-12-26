@@ -72,7 +72,7 @@ public class ReportService {
                 case FAILED -> lottiFalliti++;
             }
             if (lotto.getQuantitaKg() != null) {
-                quantitaTotaleKg = quantitaTotaleKg.add(BigDecimal.valueOf(lotto.getQuantitaKg()));
+                quantitaTotaleKg = quantitaTotaleKg.add(lotto.getQuantitaKg());
             }
             if (lotto.getGasUsed() != null) {
                 totaleGasUsed = totaleGasUsed.add(lotto.getGasUsed());

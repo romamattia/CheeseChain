@@ -19,11 +19,13 @@ import com.google.zxing.Result;
 import com.google.zxing.client.j2se.BufferedImageLuminanceSource;
 import com.google.zxing.common.HybridBinarizer;
 import com.google.zxing.qrcode.QRCodeReader;
+import com.cheesechain.cheesechain.support.OrologioDiTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -50,6 +52,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@Import(OrologioDiTest.Config.class)
 class ReportIntegrationTest {
 
     @Autowired
@@ -71,6 +74,9 @@ class ReportIntegrationTest {
     private TotpService totpService;
 
     @Autowired
+    private OrologioDiTest orologio;
+
+    @Autowired
     private BlockchainService blockchainService;
 
     @BeforeEach
@@ -86,7 +92,7 @@ class ReportIntegrationTest {
         AuthSession tenant1 = registerAndLogin("Caseificio Report Uno", "report1@caseificio.it");
         AuthSession tenant2 = registerAndLogin("Caseificio Report Due", "report2@caseificio.it");
 
-        // 2 lotti notarizzati per tenant1 (mock: 65000 gas e 0.003 EUR ciascuno)
+        // 2 lotti notarizzati per tenant1 (mock: 90000 gas e 0.003 EUR ciascuno)
         notarizzaLotto(tenant1, "LOTTO-REP-01", "Burrata", 20.5);
         notarizzaLotto(tenant1, "LOTTO-REP-02", "Mozzarella", 14.5);
 
@@ -96,7 +102,8 @@ class ReportIntegrationTest {
                 .codiceLotto("LOTTO-REP-PEND")
                 .tipoFormaggio("Ricotta")
                 .dataProduzione(LocalDate.now())
-                .quantitaKg(5.0)
+                .quantitaKg(new BigDecimal("5.0"))
+                .produttoreRagioneSociale("Caseificio Report Uno")
                 .dataHashSha256("c".repeat(64))
                 .stato(StatoNotarizzazione.PENDING_ONCHAIN)
                 .caseificio(c1)
@@ -105,7 +112,8 @@ class ReportIntegrationTest {
                 .codiceLotto("LOTTO-REP-FAIL")
                 .tipoFormaggio("Scamorza")
                 .dataProduzione(LocalDate.now())
-                .quantitaKg(10.0)
+                .quantitaKg(new BigDecimal("10.0"))
+                .produttoreRagioneSociale("Caseificio Report Uno")
                 .dataHashSha256("d".repeat(64))
                 .stato(StatoNotarizzazione.FAILED)
                 .caseificio(c1)
@@ -129,7 +137,7 @@ class ReportIntegrationTest {
                 .andExpect(jsonPath("$.lottiFalliti").value(1))
                 .andExpect(jsonPath("$.percentualeUtilizzoPiano").value(4.0))
                 .andExpect(jsonPath("$.quantitaTotaleKg").value(50.0))
-                .andExpect(jsonPath("$.totaleGasUsed").value(130000))
+                .andExpect(jsonPath("$.totaleGasUsed").value(180000))
                 .andExpect(jsonPath("$.costoTotaleGasEur").value(0.006))
                 .andExpect(jsonPath("$.costoMedioGasPerLottoEur").value(0.003))
                 .andReturn();
@@ -140,7 +148,7 @@ class ReportIntegrationTest {
         assertThat(new BigDecimal(reportJson.get("costoMedioGasPerLottoEur").asText()))
                 .isEqualByComparingTo("0.003");
         assertThat(new BigInteger(reportJson.get("totaleGasUsed").asText()))
-                .isEqualTo(BigInteger.valueOf(130000));
+                .isEqualTo(BigInteger.valueOf(180000));
 
         // Isolamento multi-tenant: tenant2 vede solo il suo lotto
         mockMvc.perform(get("/api/report/mensile")
@@ -229,12 +237,12 @@ class ReportIntegrationTest {
                                 String codiceLotto,
                                 String tipoFormaggio,
                                 double quantitaKg) throws Exception {
-        String totpCode = totpService.generateCurrentCode(session.totpSecret());
+        String totpCode = orologio.prossimoCodice(totpService, session.totpSecret());
         CreateLottoRequest req = new CreateLottoRequest(
                 codiceLotto,
                 tipoFormaggio,
                 LocalDate.now(),
-                quantitaKg,
+                BigDecimal.valueOf(quantitaKg),
                 null,
                 totpCode
         );
@@ -251,7 +259,7 @@ class ReportIntegrationTest {
                 ragioneSociale,
                 email,
                 "PasswordSicura2026!",
-                "IT12345678901",
+                "IT" + Math.abs(email.hashCode()),
                 "Bari"
         );
 
@@ -265,7 +273,7 @@ class ReportIntegrationTest {
         Long caseificioId = regJson.get("id").asLong();
         String totpSecret = regJson.get("totpSecret").asText();
 
-        String totpCode = totpService.generateCurrentCode(totpSecret);
+        String totpCode = orologio.prossimoCodice(totpService, totpSecret);
         LoginRequest loginReq = new LoginRequest(email, "PasswordSicura2026!", totpCode);
 
         MvcResult loginResult = mockMvc.perform(post("/api/auth/login")

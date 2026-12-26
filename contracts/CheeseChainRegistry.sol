@@ -14,7 +14,8 @@ contract CheeseChainRegistry {
         bool exists;
     }
 
-    mapping(string => RecordLotto) private lotti;
+    // Ogni produttore ha il proprio registro: nessuno può occupare i codici lotto di un altro indirizzo.
+    mapping(address => mapping(string => RecordLotto)) private lotti;
 
     event LottoNotarizzato(
         string indexed codiceLotto,
@@ -24,16 +25,17 @@ contract CheeseChainRegistry {
     );
 
     /**
-     * @dev Registra l'impronta crittografica SHA-256 di un lotto in modo immutabile.
+     * @dev Registra l'impronta crittografica SHA-256 di un lotto in modo immutabile,
+     *      nel registro dell'indirizzo che firma la transazione (msg.sender).
      * @param _codiceLotto Identificativo univoco del lotto (es. LOTTO-2026-001).
      * @param _hashDati Digest SHA-256 (32 byte) dei metadati canonici del lotto.
      */
     function registraLotto(string calldata _codiceLotto, bytes32 _hashDati) external {
         require(bytes(_codiceLotto).length > 0, "Codice lotto obbligatorio");
         require(_hashDati != bytes32(0), "Hash dati obbligatorio");
-        require(!lotti[_codiceLotto].exists, "Lotto gia notarizzato");
+        require(!lotti[msg.sender][_codiceLotto].exists, "Lotto gia notarizzato");
 
-        lotti[_codiceLotto] = RecordLotto({
+        lotti[msg.sender][_codiceLotto] = RecordLotto({
             hashDati: _hashDati,
             timestamp: block.timestamp,
             produttore: msg.sender,
@@ -45,8 +47,10 @@ contract CheeseChainRegistry {
 
     /**
      * @dev Recupera i dati di notarizzazione di un lotto per la verifica B2C.
+     * @param _produttore Indirizzo del wallet del produttore che ha firmato la notarizzazione.
+     * @param _codiceLotto Identificativo del lotto nel registro di quel produttore.
      */
-    function getLottoHash(string calldata _codiceLotto)
+    function getLottoHash(address _produttore, string calldata _codiceLotto)
         external
         view
         returns (
@@ -56,7 +60,7 @@ contract CheeseChainRegistry {
             bool exists
         )
     {
-        RecordLotto memory record = lotti[_codiceLotto];
+        RecordLotto memory record = lotti[_produttore][_codiceLotto];
         return (record.hashDati, record.timestamp, record.produttore, record.exists);
     }
 }

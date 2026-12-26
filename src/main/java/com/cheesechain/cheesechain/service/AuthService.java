@@ -6,6 +6,7 @@ import com.cheesechain.cheesechain.dto.RegisterRequest;
 import com.cheesechain.cheesechain.dto.RegisterResponse;
 import com.cheesechain.cheesechain.exception.EmailAlreadyExistsException;
 import com.cheesechain.cheesechain.exception.InvalidCredentialsException;
+import com.cheesechain.cheesechain.exception.PartitaIvaAlreadyExistsException;
 import com.cheesechain.cheesechain.model.Caseificio;
 import com.cheesechain.cheesechain.model.PianoSaaS;
 import com.cheesechain.cheesechain.repository.CaseificioRepository;
@@ -27,6 +28,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final KmsService kmsService;
     private final TotpService totpService;
+    private final DueFattoriService dueFattoriService;
     private final QrCodeService qrCodeService;
     private final JwtService jwtService;
     private final AuditLogService auditLogService;
@@ -41,6 +43,11 @@ public class AuthService {
             throw new EmailAlreadyExistsException("Esiste già un caseificio registrato con l'email: " + normalizedEmail);
         }
 
+        String partitaIva = trimToNull(request.partitaIva());
+        if (partitaIva != null && caseificioRepository.existsByPartitaIva(partitaIva)) {
+            throw new PartitaIvaAlreadyExistsException("Esiste già un caseificio registrato con questa partita IVA");
+        }
+
         KmsService.CustodialWallet wallet = kmsService.generateCustodialWallet();
         String totpSecret = totpService.generateSecret();
         String totpUri = totpService.buildOtpAuthUri(normalizedEmail, totpSecret);
@@ -50,10 +57,10 @@ public class AuthService {
                 .ragioneSociale(request.ragioneSociale().trim())
                 .email(normalizedEmail)
                 .passwordHash(passwordEncoder.encode(request.password()))
-                .partitaIva(trimToNull(request.partitaIva()))
+                .partitaIva(partitaIva)
                 .localita(trimToNull(request.localita()))
                 .pianoSaas(PianoSaaS.BASE)
-                .totpSecret(totpSecret)
+                .totpSecret(kmsService.encryptTotpSecret(totpSecret))
                 .totpEnabled(true)
                 .walletAddress(wallet.walletAddress())
                 .encryptedPrivateKey(wallet.encryptedPrivateKey())
@@ -82,27 +89,20 @@ public class AuthService {
     public LoginResponse login(LoginRequest request) {
         String normalizedEmail = request.email().trim().toLowerCase(Locale.ROOT);
         Caseificio caseificio = caseificioRepository.findByEmail(normalizedEmail)
-                .orElseThrow(() -> new InvalidCredentialsException("Credenziali o codice 2FA non validi"));
+                .orElseThrow(() -> new InvalidCredentialsException("Credenziali o codice 2FA TOTP non validi"));
 
         if (!passwordEncoder.matches(request.password(), caseificio.getPasswordHash())) {
             auditLogService.registraEvento(
                     caseificio.getId(),
-                    "LOGIN_2FA_FAIL",
+                    "LOGIN_PASSWORD_FAIL",
                     "FAILURE",
                     caseificio.getWalletAddress()
             );
-            throw new InvalidCredentialsException("Credenziali o codice 2FA non validi");
+            throw new InvalidCredentialsException("Credenziali o codice 2FA TOTP non validi");
         }
 
-        if (!totpService.verifyCode(caseificio.getTotpSecret(), request.totpCode())) {
-            auditLogService.registraEvento(
-                    caseificio.getId(),
-                    "LOGIN_2FA_FAIL",
-                    "FAILURE",
-                    caseificio.getWalletAddress()
-            );
-            throw new InvalidCredentialsException("Credenziali o codice 2FA non validi");
-        }
+        dueFattoriService.verificaCodice(
+                caseificio.getId(), request.totpCode(), DueFattoriService.LOGIN_FALLITO, null);
 
         auditLogService.registraEvento(
                 caseificio.getId(),

@@ -81,6 +81,11 @@
     </div>
 </nav>
 
+<div id="mock-banner" class="alert alert-warning border-warning rounded-0 text-center fw-semibold mb-0 d-none" role="alert">
+    <i class="bi bi-exclamation-triangle-fill me-1"></i>
+    MODALITÀ DEMO: la blockchain è simulata in memoria. Le notarizzazioni non finiscono su una rete reale.
+</div>
+
 <main class="container py-4 flex-grow-1">
     <!-- Intestazione riepilogativa caseificio -->
     <section class="card cc-card mb-4">
@@ -198,6 +203,8 @@
                                        id="lotto-codice"
                                        placeholder="Es. LOTTO-2026-001"
                                        maxlength="64"
+                                       pattern="[A-Za-z0-9][A-Za-z0-9._\-]{0,63}"
+                                       title="Lettere, cifre, punto, trattino e underscore"
                                        required>
                             </div>
                             <div class="col-md-4">
@@ -246,6 +253,7 @@
                                        maxlength="6"
                                        placeholder="6 cifre Authenticator"
                                        required>
+                                <div class="form-text">Ogni codice vale una sola volta: se l'hai appena usato, attendi il successivo.</div>
                             </div>
                         </div>
                         <div class="mt-3 d-flex justify-content-end">
@@ -373,9 +381,10 @@
                 </div>
                 <div class="col-sm-6 col-lg-3">
                     <div class="card cc-card h-100 p-3">
-                        <div class="small text-muted fw-semibold text-uppercase">Gas Fees Stimate (&euro;)</div>
+                        <div class="small text-muted fw-semibold text-uppercase">Gas Fees (&euro;)</div>
                         <div id="kpi-gas-eur" class="fs-2 fw-bold text-primary mt-1">0,0000 &euro;</div>
                         <div id="kpi-gas-detail" class="small text-muted">0 gas &bull; media: 0,0000 &euro;/lotto</div>
+                        <div id="kpi-gas-origine" class="small fst-italic text-muted">gas e prezzo letti dalle ricevute on-chain</div>
                     </div>
                 </div>
             </div>
@@ -411,6 +420,27 @@
                                 <dt class="col-5 text-muted">Wallet Address</dt>
                                 <dd id="prof-wallet" class="col-7 cc-mono">—</dd>
                             </dl>
+                            <hr>
+                            <h3 class="h6 fw-bold">Modifica dati anagrafici</h3>
+                            <div id="anagrafica-feedback" class="alert d-none" role="alert"></div>
+                            <form id="anagrafica-form" novalidate>
+                                <div class="mb-2">
+                                    <label for="edit-ragione" class="form-label small fw-semibold mb-1">Ragione Sociale *</label>
+                                    <input type="text" class="form-control form-control-sm" id="edit-ragione" maxlength="255" required>
+                                </div>
+                                <div class="mb-2">
+                                    <label for="edit-localita" class="form-label small fw-semibold mb-1">Località</label>
+                                    <input type="text" class="form-control form-control-sm" id="edit-localita" maxlength="120">
+                                </div>
+                                <div class="mb-2">
+                                    <label for="edit-piva" class="form-label small fw-semibold mb-1">Partita IVA</label>
+                                    <input type="text" class="form-control form-control-sm" id="edit-piva" maxlength="32">
+                                </div>
+                                <div class="form-text mb-2">I lotti già notarizzati conservano i dati del momento della certificazione.</div>
+                                <button type="submit" id="save-anagrafica-btn" class="btn btn-success btn-sm fw-semibold">
+                                    <i class="bi bi-check-lg me-1"></i> Salva modifiche
+                                </button>
+                            </form>
                         </div>
                     </div>
                 </div>
@@ -438,7 +468,7 @@
                                     <div class="cc-plan-card p-3 h-100 d-flex flex-column" data-plan="PRO">
                                         <div class="fw-bold">PRO</div>
                                         <div class="fs-5 fw-bold text-success my-1">79 &euro;/mese</div>
-                                        <div class="small text-muted mb-3 flex-grow-1">Fino a 500 lotti/mese + branding B2C</div>
+                                        <div class="small text-muted mb-3 flex-grow-1">Fino a 500 lotti/mese + badge produttore verificato</div>
                                         <button type="button" class="btn btn-outline-success btn-sm w-100 select-plan-btn" data-plan="PRO">
                                             Seleziona PRO
                                         </button>
@@ -466,9 +496,14 @@
                     <h2 class="h6 fw-bold mb-0">
                         <i class="bi bi-journal-lock text-success me-1"></i> Audit Log Sicurezza KMS / 2FA (FR-S6)
                     </h2>
-                    <button type="button" id="refresh-audit-btn" class="btn btn-outline-secondary btn-sm">
-                        <i class="bi bi-arrow-clockwise me-1"></i> Aggiorna
-                    </button>
+                    <div class="d-flex gap-2">
+                        <button type="button" id="export-audit-btn" class="btn btn-outline-success btn-sm" disabled>
+                            <i class="bi bi-filetype-csv me-1"></i> Esporta CSV
+                        </button>
+                        <button type="button" id="refresh-audit-btn" class="btn btn-outline-secondary btn-sm">
+                            <i class="bi bi-arrow-clockwise me-1"></i> Aggiorna
+                        </button>
+                    </div>
                 </div>
                 <div class="card-body p-0">
                     <div id="audit-error" class="alert alert-danger m-3 d-none" role="alert"></div>
@@ -526,6 +561,29 @@
     </div>
 </div>
 
+<!-- Modale retry notarizzazione (richiede 2FA) -->
+<div class="modal fade" id="retryModal" tabindex="-1" aria-labelledby="retryModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form id="retry-form" class="modal-content border-0 shadow" novalidate>
+            <div class="modal-header">
+                <h2 class="modal-title h6 fw-bold mb-0" id="retryModalTitle">
+                    <i class="bi bi-arrow-clockwise me-1"></i> Riprova notarizzazione di <span id="retry-codice"></span>
+                </h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
+            </div>
+            <div class="modal-body">
+                <div id="retry-feedback" class="alert d-none" role="alert"></div>
+                <label for="retry-totp" class="form-label fw-semibold">Codice 2FA TOTP *</label>
+                <input type="text" class="form-control font-monospace" id="retry-totp"
+                       inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6 cifre Authenticator" required>
+            </div>
+            <div class="modal-footer">
+                <button type="submit" id="retry-submit-btn" class="btn btn-warning btn-sm fw-semibold">Firma e riprova</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <footer class="py-3 text-center text-muted small border-top bg-white">
     <div class="container">
         CheeseChain &mdash; Dashboard B2B Multi-Tenant (FR-U2, FR-U4, FR-U5, FR-S6)
@@ -550,7 +608,9 @@
         let allLottiCache = [];
         let immediateQrObjectUrl = null;
         let modalQrObjectUrl = null;
+        let retryCodice = null;
         const qrModal = new bootstrap.Modal(document.getElementById("qrModal"));
+        const retryModal = new bootstrap.Modal(document.getElementById("retryModal"));
 
         const now = new Date();
         document.getElementById("lotto-data").value = now.toISOString().slice(0, 10);
@@ -568,7 +628,7 @@
             try {
                 const data = await response.json();
                 if (!data) return { message: fallback, raw: null };
-                let msg = data.message || data.error || fallback;
+                let msg = data.message || data.messaggio || data.error || fallback;
                 if (data.fieldErrors && typeof data.fieldErrors === "object") {
                     const details = Object.entries(data.fieldErrors)
                         .map(([field, err]) => field + ": " + err)
@@ -594,7 +654,8 @@
 
             if (response.status === 401) {
                 const parsed = await parseErrorJson(response, "Sessione scaduta");
-                const isTotpNotarizeError = url === "/api/lotti"
+                // Un OTP errato in creazione o retry non è una sessione scaduta: niente logout
+                const isTotpNotarizeError = url.startsWith("/api/lotti")
                     && (options.method || "GET").toUpperCase() === "POST"
                     && parsed.raw
                     && typeof parsed.raw.message === "string"
@@ -715,6 +776,15 @@
                 ? '<span class="badge text-bg-success">Attiva (RFC 6238)</span>'
                 : '<span class="badge text-bg-secondary">Disattiva</span>';
             document.getElementById("prof-wallet").textContent = p.walletAddress || "—";
+            document.getElementById("edit-ragione").value = p.ragioneSociale || "";
+            document.getElementById("edit-localita").value = p.localita || "";
+            document.getElementById("edit-piva").value = p.partitaIva || "";
+
+            const exportAuditBtn = document.getElementById("export-audit-btn");
+            const exportIncluso = p.pianoSaas === "CONSORZIO";
+            exportAuditBtn.disabled = !exportIncluso;
+            exportAuditBtn.innerHTML = '<i class="bi bi-filetype-csv me-1"></i> '
+                + (exportIncluso ? "Esporta CSV" : "Esporta CSV (piano CONSORZIO)");
 
             document.querySelectorAll(".cc-plan-card").forEach(card => {
                 const plan = card.dataset.plan;
@@ -796,13 +866,15 @@
                 const btnGroup = document.createElement("div");
                 btnGroup.className = "d-inline-flex gap-1";
 
-                const qrBtn = document.createElement("button");
-                qrBtn.type = "button";
-                qrBtn.className = "btn btn-outline-success btn-sm";
-                qrBtn.innerHTML = '<i class="bi bi-qr-code"></i> QR';
-                qrBtn.title = "Visualizza e scarica QR Code";
-                qrBtn.addEventListener("click", () => openQrModal(lotto.codiceLotto));
-                btnGroup.appendChild(qrBtn);
+                if (lotto.stato === "NOTARIZED") {
+                    const qrBtn = document.createElement("button");
+                    qrBtn.type = "button";
+                    qrBtn.className = "btn btn-outline-success btn-sm";
+                    qrBtn.innerHTML = '<i class="bi bi-qr-code"></i> QR';
+                    qrBtn.title = "Visualizza e scarica QR Code";
+                    qrBtn.addEventListener("click", () => openQrModal(lotto.codiceLotto));
+                    btnGroup.appendChild(qrBtn);
+                }
 
                 const b2cLink = document.createElement("a");
                 b2cLink.href = "verifica.html?codice=" + encodeURIComponent(lotto.codiceLotto);
@@ -817,7 +889,7 @@
                     retryBtn.type = "button";
                     retryBtn.className = "btn btn-warning btn-sm fw-semibold";
                     retryBtn.innerHTML = '<i class="bi bi-arrow-clockwise"></i> Riprova On-Chain';
-                    retryBtn.addEventListener("click", () => handleRetryLotto(lotto.codiceLotto, retryBtn));
+                    retryBtn.addEventListener("click", () => openRetryModal(lotto.codiceLotto));
                     btnGroup.appendChild(retryBtn);
                 }
 
@@ -854,15 +926,37 @@
             renderLottiTable(data);
         }
 
-        async function handleRetryLotto(codiceLotto, btn) {
+        function openRetryModal(codiceLotto) {
+            retryCodice = codiceLotto;
+            document.getElementById("retry-codice").textContent = codiceLotto;
+            document.getElementById("retry-totp").value = "";
+            hideAlert(document.getElementById("retry-feedback"));
+            retryModal.show();
+        }
+
+        document.getElementById("retry-form").addEventListener("submit", async function (event) {
+            event.preventDefault();
+            const retryFeedback = document.getElementById("retry-feedback");
+            const totpCode = document.getElementById("retry-totp").value.trim();
+            hideAlert(retryFeedback);
+            if (!/^\d{6}$/.test(totpCode)) {
+                showAlert(retryFeedback, "danger", "Inserisci le 6 cifre del codice 2FA.");
+                return;
+            }
+            await handleRetryLotto(retryCodice, totpCode, document.getElementById("retry-submit-btn"));
+        });
+
+        async function handleRetryLotto(codiceLotto, totpCode, btn) {
             const feedback = document.getElementById("lotto-feedback");
+            const retryFeedback = document.getElementById("retry-feedback");
             hideAlert(feedback);
             btn.disabled = true;
-            btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
 
             try {
                 const resp = await apiFetch("/api/lotti/" + encodeURIComponent(codiceLotto) + "/retry", {
-                    method: "POST"
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ totpCode: totpCode })
                 });
 
                 if (resp.status === 200) {
@@ -875,6 +969,7 @@
                     const parsed = await parseErrorJson(resp, "Errore durante il retry on-chain");
                     showAlert(feedback, "danger", parsed.message);
                 }
+                retryModal.hide();
 
                 await Promise.all([
                     loadLotti(document.getElementById("search-lotti-input").value),
@@ -884,7 +979,8 @@
                 ]);
             } catch (err) {
                 if (err.message !== "UNAUTHORIZED_REDIRECT") {
-                    showAlert(feedback, "danger", err.message || "Errore di rete durante il retry.");
+                    // OTP errato: la finestra resta aperta per inserire un nuovo codice
+                    showAlert(retryFeedback, "danger", err.message || "Errore di rete durante il retry.");
                 }
             } finally {
                 btn.disabled = false;
@@ -933,7 +1029,11 @@
         }
 
         function escapeCsvCell(value) {
-            const str = value === null || value === undefined ? "" : String(value);
+            let str = value === null || value === undefined ? "" : String(value);
+            // Un testo che inizia con = + - @ verrebbe eseguito come formula da Excel
+            if (/^[=+\-@\t\r]/.test(str)) {
+                str = "'" + str;
+            }
             return '"' + str.replace(/"/g, '""') + '"';
         }
 
@@ -979,14 +1079,36 @@
 
             const csvContent = "\uFEFF" + rows.join("\r\n");
             const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+            scaricaBlob(blob, "cheesechain-report-" + anno + "-" + String(mese).padStart(2, "0") + ".csv");
+        }
+
+        function scaricaBlob(blob, nomeFile) {
             const url = URL.createObjectURL(blob);
             const a = document.createElement("a");
             a.href = url;
-            a.download = "cheesechain-report-" + anno + "-" + String(mese).padStart(2, "0") + ".csv";
+            a.download = nomeFile;
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
             URL.revokeObjectURL(url);
+        }
+
+        async function exportAuditCsv() {
+            const errEl = document.getElementById("audit-error");
+            hideAlert(errEl);
+            try {
+                const resp = await apiFetch("/api/audit/export", { responseType: "blob" });
+                if (!resp.ok) {
+                    const parsed = await parseErrorJson(resp, "Impossibile esportare l'audit log");
+                    showAlert(errEl, "danger", parsed.message);
+                    return;
+                }
+                scaricaBlob(await resp.blob(), "cheesechain-audit.csv");
+            } catch (err) {
+                if (err.message !== "UNAUTHORIZED_REDIRECT") {
+                    showAlert(errEl, "danger", err.message || "Errore di rete.");
+                }
+            }
         }
 
         async function loadAudit() {
@@ -1160,6 +1282,46 @@
         document.getElementById("load-report-btn").addEventListener("click", loadReport);
         document.getElementById("export-csv-btn").addEventListener("click", exportMonthlyCsv);
         document.getElementById("refresh-audit-btn").addEventListener("click", loadAudit);
+        document.getElementById("export-audit-btn").addEventListener("click", exportAuditCsv);
+
+        document.getElementById("anagrafica-form").addEventListener("submit", async function (event) {
+            event.preventDefault();
+            const feedback = document.getElementById("anagrafica-feedback");
+            const saveBtn = document.getElementById("save-anagrafica-btn");
+            hideAlert(feedback);
+
+            const payload = {
+                ragioneSociale: document.getElementById("edit-ragione").value.trim(),
+                localita: document.getElementById("edit-localita").value.trim() || null,
+                partitaIva: document.getElementById("edit-piva").value.trim() || null
+            };
+            if (!payload.ragioneSociale) {
+                showAlert(feedback, "danger", "La ragione sociale è obbligatoria.");
+                return;
+            }
+
+            saveBtn.disabled = true;
+            try {
+                const resp = await apiFetch("/api/caseificio/me", {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+                if (!resp.ok) {
+                    const parsed = await parseErrorJson(resp, "Errore durante l'aggiornamento dei dati anagrafici");
+                    showAlert(feedback, "danger", parsed.message);
+                    return;
+                }
+                showAlert(feedback, "success", "Dati anagrafici aggiornati.");
+                await Promise.all([loadProfilo(), loadAudit()]);
+            } catch (err) {
+                if (err.message !== "UNAUTHORIZED_REDIRECT") {
+                    showAlert(feedback, "danger", err.message || "Errore di rete.");
+                }
+            } finally {
+                saveBtn.disabled = false;
+            }
+        });
 
         document.querySelectorAll(".select-plan-btn").forEach(btn => {
             btn.addEventListener("click", async function () {
@@ -1187,6 +1349,17 @@
                 }
             });
         });
+
+        // Avviso ben visibile quando il server usa il registro simulato
+        fetch("/api/public/info")
+            .then(resp => resp.ok ? resp.json() : null)
+            .then(info => {
+                if (info && info.networkMode === "mock") {
+                    document.getElementById("mock-banner").classList.remove("d-none");
+                    document.getElementById("kpi-gas-origine").textContent = "stima configurata (modalità demo)";
+                }
+            })
+            .catch(() => { /* il banner è solo informativo */ });
 
         // Inizializzazione parallela dei dati
         Promise.all([loadProfilo(), loadLotti(""), loadReport(), loadAudit()]).catch(err => {

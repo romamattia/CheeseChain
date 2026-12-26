@@ -2,6 +2,7 @@ package com.cheesechain.cheesechain.controller;
 
 import com.cheesechain.cheesechain.dto.CreateLottoRequest;
 import com.cheesechain.cheesechain.dto.LottoResponse;
+import com.cheesechain.cheesechain.dto.RetryLottoRequest;
 import com.cheesechain.cheesechain.service.LottoService;
 import com.cheesechain.cheesechain.service.LottoService.LottoOperationResult;
 import jakarta.validation.Valid;
@@ -48,8 +49,10 @@ public class LottoController {
     @PostMapping("/{codiceLotto}/retry")
     public ResponseEntity<LottoResponse> retryNotarizzazione(
             Authentication authentication,
-            @PathVariable String codiceLotto) {
-        LottoOperationResult result = lottoService.retryNotarizzazione(authentication.getName(), codiceLotto);
+            @PathVariable String codiceLotto,
+            @Valid @RequestBody RetryLottoRequest request) {
+        LottoOperationResult result = lottoService.retryNotarizzazione(
+                authentication.getName(), codiceLotto, request.totpCode());
         return ResponseEntity.status(result.status()).body(result.response());
     }
 

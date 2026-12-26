@@ -1,11 +1,11 @@
 package com.cheesechain.cheesechain.service;
 
-import com.cheesechain.cheesechain.contract.CheeseChainRegistryContract.NotarizzazioneOnChainResult;
+import com.cheesechain.cheesechain.contract.CheeseChainRegistryContract.OnChainLottoRecord;
 import com.cheesechain.cheesechain.dto.CreateLottoRequest;
 import com.cheesechain.cheesechain.dto.LottoResponse;
 import com.cheesechain.cheesechain.exception.BlockchainUnavailableException;
 import com.cheesechain.cheesechain.exception.DuplicateLottoException;
-import com.cheesechain.cheesechain.exception.InvalidCredentialsException;
+import com.cheesechain.cheesechain.exception.LottoNonNotarizzatoException;
 import com.cheesechain.cheesechain.exception.PianoLimitExceededException;
 import com.cheesechain.cheesechain.exception.ResourceNotFoundException;
 import com.cheesechain.cheesechain.model.Caseificio;
@@ -14,10 +14,13 @@ import com.cheesechain.cheesechain.model.PianoSaaS;
 import com.cheesechain.cheesechain.model.StatoNotarizzazione;
 import com.cheesechain.cheesechain.repository.CaseificioRepository;
 import com.cheesechain.cheesechain.repository.LottoRepository;
+import com.cheesechain.cheesechain.service.BlockchainService.NotarizzazioneOnChainResult;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -35,11 +38,12 @@ public class LottoService {
 
     private final LottoRepository lottoRepository;
     private final CaseificioRepository caseificioRepository;
-    private final TotpService totpService;
+    private final DueFattoriService dueFattoriService;
     private final HashService hashService;
     private final BlockchainService blockchainService;
     private final QrCodeService qrCodeService;
     private final AuditLogService auditLogService;
+    private final TransactionTemplate transactionTemplate;
 
     /**
      * Restituisce i lotti del caseificio autenticato ordinati dal più recente,
@@ -65,162 +69,165 @@ public class LottoService {
      */
     public LottoOperationResult creaLotto(String email, CreateLottoRequest request) {
         Caseificio caseificio = findCaseificioByEmail(email);
-        String codiceLotto = request.codiceLotto().trim();
-        String tipoFormaggio = request.tipoFormaggio().trim();
-        String noteNormalizzate = trimToNull(request.note());
 
         // 1. Verifica non-ripudio 2FA (NFR-S3)
-        if (!totpService.verifyCode(caseificio.getTotpSecret(), request.totpCode())) {
-            auditLogService.registraEvento(
-                    caseificio.getId(),
-                    "NOTARIZE_2FA_FAIL",
-                    "FAILURE",
-                    caseificio.getWalletAddress(),
-                    codiceLotto,
-                    null
-            );
-            throw new InvalidCredentialsException("Codice 2FA TOTP non valido per la notarizzazione del lotto");
-        }
+        dueFattoriService.verificaCodice(
+                caseificio.getId(), request.totpCode(), DueFattoriService.NOTARIZZAZIONE_FALLITA, request.codiceLotto());
 
-        // 2. Verifica soglia mensile piano SaaS
-        verificaSogliaMensilePiano(caseificio);
+        // 2. Transazione breve: quota, unicità, hash e salvataggio. Finisce prima della chiamata alla blockchain.
+        Lotto savedLotto = salvaInAttesa(caseificio.getId(), request);
 
-        // 3. Verifica unicità codiceLotto
-        if (lottoRepository.existsByCodiceLotto(codiceLotto)) {
-            throw new DuplicateLottoException("Esiste già un lotto registrato con codice: " + codiceLotto);
-        }
+        // 3. Notarizzazione on-chain con gestione resilienza RPC
+        return notarizza(caseificio, savedLotto, "NOTARIZE_AUTHORIZED", HttpStatus.CREATED);
+    }
 
-        // 4. Calcolo SHA-256 deterministico e persistenza preventiva PENDING_ONCHAIN (NFR-S6)
-        Lotto lotto = Lotto.builder()
-                .codiceLotto(codiceLotto)
-                .tipoFormaggio(tipoFormaggio)
-                .dataProduzione(request.dataProduzione())
-                .quantitaKg(request.quantitaKg())
-                .note(noteNormalizzate)
-                .stato(StatoNotarizzazione.PENDING_ONCHAIN)
-                .caseificio(caseificio)
-                .build();
-        lotto.setDataHashSha256(hashService.calcolaHashLotto(lotto));
-
-        Lotto savedLotto = lottoRepository.save(lotto);
-
-        // 5. Invocazione Blockchain con gestione resilienza RPC
+    /**
+     * Salva il lotto in stato PENDING_ONCHAIN (NFR-S6). La riga del caseificio resta bloccata fino al commit:
+     * due richieste contemporanee dello stesso caseificio non possono superare insieme la soglia del piano.
+     */
+    private Lotto salvaInAttesa(Long caseificioId, CreateLottoRequest request) {
         try {
-            NotarizzazioneOnChainResult onChain = blockchainService.registraLottoOnChain(
-                    savedLotto.getCodiceLotto(),
-                    savedLotto.getDataHashSha256(),
-                    caseificio.getEncryptedPrivateKey()
-            );
+            return transactionTemplate.execute(status -> {
+                Caseificio caseificio = caseificioRepository.findByIdForUpdate(caseificioId)
+                        .orElseThrow(() -> new ResourceNotFoundException("Caseificio non trovato"));
+                verificaSogliaMensilePiano(caseificio);
 
-            savedLotto.setTxHash(onChain.txHash());
-            savedLotto.setGasUsed(onChain.gasUsed());
-            savedLotto.setGasCostEur(onChain.gasCostEur());
-            savedLotto.setStato(StatoNotarizzazione.NOTARIZED);
-            Lotto notarizedLotto = lottoRepository.save(savedLotto);
+                if (lottoRepository.existsByCodiceLotto(request.codiceLotto())) {
+                    throw codiceDuplicato(request.codiceLotto());
+                }
 
-            auditLogService.registraEvento(
-                    caseificio.getId(),
-                    "NOTARIZE_AUTHORIZED",
-                    "SUCCESS",
-                    caseificio.getWalletAddress(),
-                    notarizedLotto.getCodiceLotto(),
-                    notarizedLotto.getTxHash()
-            );
-
-            return new LottoOperationResult(
-                    toResponse(notarizedLotto, caseificio, "Lotto notarizzato con successo su blockchain"),
-                    HttpStatus.CREATED
-            );
-        } catch (BlockchainUnavailableException ex) {
-            auditLogService.registraEvento(
-                    caseificio.getId(),
-                    "NOTARIZE_PENDING_RPC",
-                    "FAILURE",
-                    caseificio.getWalletAddress(),
-                    savedLotto.getCodiceLotto(),
-                    null
-            );
-
-            return new LottoOperationResult(
-                    toResponse(
-                            savedLotto,
-                            caseificio,
-                            "Lotto salvato su database in stato PENDING_ONCHAIN: nodo blockchain temporaneamente non disponibile. È possibile riprovare con l'operazione di retry."
-                    ),
-                    HttpStatus.ACCEPTED
-            );
+                Lotto lotto = Lotto.builder()
+                        .codiceLotto(request.codiceLotto())
+                        .tipoFormaggio(request.tipoFormaggio().trim())
+                        .dataProduzione(request.dataProduzione())
+                        .quantitaKg(request.quantitaKg())
+                        .note(trimToNull(request.note()))
+                        .produttoreRagioneSociale(caseificio.getRagioneSociale())
+                        .produttoreLocalita(caseificio.getLocalita())
+                        .stato(StatoNotarizzazione.PENDING_ONCHAIN)
+                        .caseificio(caseificio)
+                        .build();
+                lotto.setDataHashSha256(hashService.calcolaHashLotto(lotto));
+                return lottoRepository.saveAndFlush(lotto);
+            });
+        } catch (DataIntegrityViolationException ex) {
+            // Un altro caseificio ha salvato lo stesso codice nello stesso istante: decide il vincolo UNIQUE
+            throw codiceDuplicato(request.codiceLotto());
         }
+    }
+
+    private DuplicateLottoException codiceDuplicato(String codiceLotto) {
+        return new DuplicateLottoException("Esiste già un lotto registrato con codice: " + codiceLotto);
     }
 
     /**
      * Ritenta la notarizzazione on-chain di un lotto in stato PENDING_ONCHAIN o FAILED
-     * appartenente al caseificio autenticato.
+     * appartenente al caseificio autenticato. Firma una transazione, quindi richiede la 2FA.
      */
-    public LottoOperationResult retryNotarizzazione(String email, String codiceLotto) {
+    public LottoOperationResult retryNotarizzazione(String email, String codiceLotto, String totpCode) {
         Caseificio caseificio = findCaseificioByEmail(email);
         Lotto lotto = findOwnedLottoOrThrow(codiceLotto, caseificio.getId());
 
-        if (lotto.getStato() != StatoNotarizzazione.PENDING_ONCHAIN
-                && lotto.getStato() != StatoNotarizzazione.FAILED) {
-            throw new IllegalArgumentException(
-                    "Il lotto " + lotto.getCodiceLotto() + " non è idoneo al retry (stato attuale: " + lotto.getStato() + ")"
-            );
+        if (lotto.getStato() == StatoNotarizzazione.NOTARIZED) {
+            throw new IllegalArgumentException("Il lotto " + lotto.getCodiceLotto() + " è già notarizzato");
         }
 
+        dueFattoriService.verificaCodice(
+                caseificio.getId(), totpCode, DueFattoriService.NOTARIZZAZIONE_FALLITA, lotto.getCodiceLotto());
+        return notarizza(caseificio, lotto, "NOTARIZE_RETRY", HttpStatus.OK);
+    }
+
+    /**
+     * Allinea il lotto alla blockchain. Prima di inviare legge il registro on-chain, perché un tentativo
+     * precedente può essere stato confermato dopo il timeout:
+     * record con lo stesso hash = già notarizzato; record diverso = conflitto definitivo; nessun record = invio.
+     */
+    private LottoOperationResult notarizza(Caseificio caseificio,
+                                           Lotto lotto,
+                                           String azioneAudit,
+                                           HttpStatus statusSuccesso) {
         try {
-            NotarizzazioneOnChainResult onChain = blockchainService.registraLottoOnChain(
+            OnChainLottoRecord esistente =
+                    blockchainService.getLottoHash(caseificio.getWalletAddress(), lotto.getCodiceLotto());
+
+            if (esistente.exists()) {
+                boolean stessoLotto = lotto.getDataHashSha256().equalsIgnoreCase(esistente.hashDati())
+                        && caseificio.getWalletAddress().equalsIgnoreCase(esistente.produttore());
+                return stessoLotto
+                        ? completa(caseificio, lotto, blockchainService.recuperaNotarizzazione(lotto.getTxHash()),
+                                azioneAudit, HttpStatus.OK, "Il lotto risultava già notarizzato su blockchain: stato aggiornato")
+                        : segnaFallito(caseificio, lotto, azioneAudit);
+            }
+
+            if (blockchainService.isTransazioneInCoda(lotto.getTxHash())) {
+                return restaInAttesa(caseificio, lotto,
+                        "La transazione è già stata inviata ed è in attesa di conferma sulla blockchain: riprova tra poco.");
+            }
+
+            NotarizzazioneOnChainResult esito = blockchainService.registraLottoOnChain(
                     lotto.getCodiceLotto(),
                     lotto.getDataHashSha256(),
                     caseificio.getEncryptedPrivateKey()
             );
-
-            lotto.setTxHash(onChain.txHash());
-            lotto.setGasUsed(onChain.gasUsed());
-            lotto.setGasCostEur(onChain.gasCostEur());
-            lotto.setStato(StatoNotarizzazione.NOTARIZED);
-            Lotto updatedLotto = lottoRepository.save(lotto);
-
-            auditLogService.registraEvento(
-                    caseificio.getId(),
-                    "NOTARIZE_RETRY",
-                    "SUCCESS",
-                    caseificio.getWalletAddress(),
-                    updatedLotto.getCodiceLotto(),
-                    updatedLotto.getTxHash()
-            );
-
-            return new LottoOperationResult(
-                    toResponse(updatedLotto, caseificio, "Notarizzazione completata con successo dopo retry"),
-                    HttpStatus.OK
-            );
+            return completa(caseificio, lotto, esito, azioneAudit, statusSuccesso,
+                    "Lotto notarizzato con successo su blockchain");
         } catch (BlockchainUnavailableException ex) {
-            auditLogService.registraEvento(
-                    caseificio.getId(),
-                    "NOTARIZE_RETRY",
-                    "FAILURE",
-                    caseificio.getWalletAddress(),
-                    lotto.getCodiceLotto(),
-                    null
-            );
-
-            return new LottoOperationResult(
-                    toResponse(
-                            lotto,
-                            caseificio,
-                            "Nodo blockchain ancora non disponibile: il lotto rimane in stato PENDING_ONCHAIN per un nuovo retry."
-                    ),
-                    HttpStatus.ACCEPTED
-            );
+            if (ex.getTxHashInviata() != null) {
+                lotto.setTxHash(ex.getTxHashInviata());
+                lottoRepository.save(lotto);
+            }
+            return restaInAttesa(caseificio, lotto,
+                    "Lotto salvato su database in stato PENDING_ONCHAIN: conferma dalla blockchain non ricevuta. È possibile riprovare con l'operazione di retry.");
         }
     }
 
+    private LottoOperationResult completa(Caseificio caseificio,
+                                          Lotto lotto,
+                                          NotarizzazioneOnChainResult esito,
+                                          String azioneAudit,
+                                          HttpStatus status,
+                                          String messaggio) {
+        lotto.setTxHash(esito.txHash());
+        lotto.setGasUsed(esito.gasUsed());
+        lotto.setGasCostEur(esito.gasCostEur());
+        lotto.setStato(StatoNotarizzazione.NOTARIZED);
+        Lotto salvato = lottoRepository.save(lotto);
+        registraAudit(caseificio, salvato, azioneAudit, "SUCCESS");
+        return new LottoOperationResult(toResponse(salvato, caseificio, messaggio), status);
+    }
+
+    private LottoOperationResult segnaFallito(Caseificio caseificio, Lotto lotto, String azioneAudit) {
+        lotto.setStato(StatoNotarizzazione.FAILED);
+        Lotto salvato = lottoRepository.save(lotto);
+        registraAudit(caseificio, salvato, azioneAudit, "FAILURE");
+        return new LottoOperationResult(
+                toResponse(salvato, caseificio,
+                        "Su blockchain esiste già un record diverso per questo codice lotto: notarizzazione fallita in modo definitivo."),
+                HttpStatus.CONFLICT
+        );
+    }
+
+    private LottoOperationResult restaInAttesa(Caseificio caseificio, Lotto lotto, String messaggio) {
+        registraAudit(caseificio, lotto, "NOTARIZE_PENDING_RPC", "FAILURE");
+        return new LottoOperationResult(toResponse(lotto, caseificio, messaggio), HttpStatus.ACCEPTED);
+    }
+
+    private void registraAudit(Caseificio caseificio, Lotto lotto, String azione, String esito) {
+        auditLogService.registraEvento(caseificio.getId(), azione, esito,
+                caseificio.getWalletAddress(), lotto.getCodiceLotto(), lotto.getTxHash());
+    }
+
     /**
-     * Genera l'immagine PNG del QR Code per un lotto appartenente al caseificio autenticato.
+     * Genera l'immagine PNG del QR Code per un lotto notarizzato appartenente al caseificio autenticato.
      */
     @Transactional(readOnly = true)
     public byte[] generaQrCode(String email, String codiceLotto) {
         Caseificio caseificio = findCaseificioByEmail(email);
         Lotto lotto = findOwnedLottoOrThrow(codiceLotto, caseificio.getId());
+        if (lotto.getStato() != StatoNotarizzazione.NOTARIZED) {
+            throw new LottoNonNotarizzatoException(
+                    "Il QR Code è disponibile solo dopo la conferma on-chain del lotto " + lotto.getCodiceLotto());
+        }
         return qrCodeService.generateQrCodePng(lotto.getCodiceLotto());
     }
 

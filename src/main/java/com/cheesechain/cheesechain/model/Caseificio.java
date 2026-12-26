@@ -17,6 +17,8 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
 
+import org.hibernate.annotations.DynamicUpdate;
+
 import java.time.LocalDateTime;
 
 /**
@@ -24,6 +26,7 @@ import java.time.LocalDateTime;
  */
 @Entity
 @Table(name = "caseifici")
+@DynamicUpdate // aggiorna solo le colonne cambiate: un cambio profilo non può sovrascrivere ultimoStepTotp
 @Getter
 @Setter
 @NoArgsConstructor
@@ -47,7 +50,7 @@ public class Caseificio {
     @Column(name = "password_hash", nullable = false)
     private String passwordHash;
 
-    @Column(name = "partita_iva", length = 32)
+    @Column(name = "partita_iva", unique = true, length = 32)
     private String partitaIva;
 
     @Column(length = 120)
@@ -58,8 +61,13 @@ public class Caseificio {
     @Builder.Default
     private PianoSaaS pianoSaas = PianoSaaS.BASE;
 
+    /** Secret TOTP cifrato in AES-256-GCM dal KmsService, mai in chiaro. */
     @Column(name = "totp_secret", length = 255)
     private String totpSecret;
+
+    /** Ultimo intervallo TOTP (30 s) già usato: i codici di intervalli minori o uguali vengono rifiutati. */
+    @Column(name = "ultimo_step_totp")
+    private Long ultimoStepTotp;
 
     @Column(name = "totp_enabled", nullable = false)
     private boolean totpEnabled;

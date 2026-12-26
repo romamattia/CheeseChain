@@ -1,6 +1,8 @@
 package com.cheesechain.cheesechain.service;
 
 import com.cheesechain.cheesechain.dto.CaseificioProfileResponse;
+import com.cheesechain.cheesechain.dto.UpdateAnagraficaRequest;
+import com.cheesechain.cheesechain.exception.PartitaIvaAlreadyExistsException;
 import com.cheesechain.cheesechain.exception.ResourceNotFoundException;
 import com.cheesechain.cheesechain.model.Caseificio;
 import com.cheesechain.cheesechain.model.PianoSaaS;
@@ -52,6 +54,37 @@ public class CaseificioService {
         );
 
         return buildProfileResponse(saved);
+    }
+
+    /**
+     * Aggiorna i dati anagrafici del caseificio autenticato e registra l'operazione in AuditLog.
+     * I lotti già creati conservano la copia dei dati del produttore, quindi il loro hash resta valido.
+     */
+    @Transactional
+    public CaseificioProfileResponse aggiornaAnagrafica(String email, UpdateAnagraficaRequest request) {
+        Caseificio caseificio = findByEmailOrThrow(email);
+        String partitaIva = trimToNull(request.partitaIva());
+        if (partitaIva != null
+                && caseificioRepository.existsByPartitaIvaAndIdNot(partitaIva, caseificio.getId())) {
+            throw new PartitaIvaAlreadyExistsException("La partita IVA indicata appartiene già a un altro caseificio");
+        }
+
+        caseificio.setRagioneSociale(request.ragioneSociale().trim());
+        caseificio.setLocalita(trimToNull(request.localita()));
+        caseificio.setPartitaIva(partitaIva);
+        Caseificio saved = caseificioRepository.save(caseificio);
+
+        auditLogService.registraEvento(saved.getId(), "ANAGRAFICA_UPDATED", "SUCCESS", saved.getWalletAddress());
+
+        return buildProfileResponse(saved);
+    }
+
+    private String trimToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     private Caseificio findByEmailOrThrow(String email) {

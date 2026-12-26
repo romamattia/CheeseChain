@@ -1,6 +1,7 @@
 package com.cheesechain.cheesechain.controller;
 
 import com.cheesechain.cheesechain.config.BlockchainProperties;
+import com.cheesechain.cheesechain.config.ModalitaBlockchain;
 import com.cheesechain.cheesechain.contract.CheeseChainRegistryContract;
 import com.cheesechain.cheesechain.dto.CreateLottoRequest;
 import com.cheesechain.cheesechain.dto.LoginRequest;
@@ -17,6 +18,7 @@ import com.cheesechain.cheesechain.service.BlockchainService;
 import com.cheesechain.cheesechain.service.TotpService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.cheesechain.cheesechain.support.OrologioDiTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,12 +27,14 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.web3j.protocol.Web3j;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -45,6 +49,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@Import(OrologioDiTest.Config.class)
 class PublicVerificaIntegrationTest {
 
     private static final AtomicBoolean SIMULATE_READ_RPC_DOWN = new AtomicBoolean(false);
@@ -56,11 +61,11 @@ class PublicVerificaIntegrationTest {
         CheeseChainRegistryContract publicVerificaTestRegistryContract() {
             return new CheeseChainRegistryContract() {
                 @Override
-                public OnChainLottoRecord getLottoHash(Web3j web3j, String contractAddress, String codiceLotto) {
+                public OnChainLottoRecord getLottoHash(Web3j web3j, String contractAddress, String produttore, String codiceLotto) {
                     if (SIMULATE_READ_RPC_DOWN.get()) {
                         throw new BlockchainUnavailableException("Nodo RPC non raggiungibile in lettura (simulazione test)");
                     }
-                    return super.getLottoHash(web3j, contractAddress, codiceLotto);
+                    return super.getLottoHash(web3j, contractAddress, produttore, codiceLotto);
                 }
             };
         }
@@ -85,6 +90,9 @@ class PublicVerificaIntegrationTest {
     private TotpService totpService;
 
     @Autowired
+    private OrologioDiTest orologio;
+
+    @Autowired
     private BlockchainService blockchainService;
 
     @Autowired
@@ -93,7 +101,7 @@ class PublicVerificaIntegrationTest {
     @BeforeEach
     void setUp() {
         SIMULATE_READ_RPC_DOWN.set(false);
-        blockchainProperties.setMode("mock");
+        blockchainProperties.setMode(ModalitaBlockchain.MOCK);
         blockchainProperties.setExplorerTxBaseUrl("");
         blockchainService.clearMockRegistry();
         auditLogRepository.deleteAll();
@@ -153,7 +161,7 @@ class PublicVerificaIntegrationTest {
         // Simula attacco sul database alterando direttamente i dati off-chain dopo la notarizzazione
         Lotto lottoDb = lottoRepository.findByCodiceLotto("LOTTO-2026-TAMPER-01").orElseThrow();
         lottoDb.setTipoFormaggio("Formaggio Contraffatto Industriale");
-        lottoDb.setQuantitaKg(999.0);
+        lottoDb.setQuantitaKg(new BigDecimal("999.00"));
         lottoRepository.save(lottoDb);
 
         MvcResult result = mockMvc.perform(get("/api/public/verifica/LOTTO-2026-TAMPER-01"))
@@ -179,7 +187,8 @@ class PublicVerificaIntegrationTest {
                 .codiceLotto("LOTTO-2026-PEND-01")
                 .tipoFormaggio("Mozzarella di Bufala")
                 .dataProduzione(LocalDate.of(2026, 11, 30))
-                .quantitaKg(12.0)
+                .quantitaKg(new BigDecimal("12.0"))
+                .produttoreRagioneSociale("Caseificio Pending")
                 .note("In coda RPC")
                 .dataHashSha256("b".repeat(64))
                 .stato(StatoNotarizzazione.PENDING_ONCHAIN)
@@ -200,7 +209,7 @@ class PublicVerificaIntegrationTest {
         AuthSession session = registerAndLogin("Caseificio Rete", "rete@caseificio.it");
         notarizzaLotto(session, "LOTTO-2026-RPC-01", "Provolone Valpadana", 20.0, null);
 
-        blockchainProperties.setMode("real");
+        blockchainProperties.setMode(ModalitaBlockchain.REAL);
         blockchainProperties.setContractAddress("0x1111111111111111111111111111111111111111");
         blockchainProperties.setExplorerTxBaseUrl("https://sepolia.etherscan.io/tx/");
         SIMULATE_READ_RPC_DOWN.set(true);
@@ -235,12 +244,12 @@ class PublicVerificaIntegrationTest {
                                 String tipoFormaggio,
                                 double quantitaKg,
                                 String note) throws Exception {
-        String totpCode = totpService.generateCurrentCode(session.totpSecret());
+        String totpCode = orologio.prossimoCodice(totpService, session.totpSecret());
         CreateLottoRequest request = new CreateLottoRequest(
                 codiceLotto,
                 tipoFormaggio,
                 LocalDate.of(2026, 11, 30),
-                quantitaKg,
+                BigDecimal.valueOf(quantitaKg),
                 note,
                 totpCode
         );
@@ -272,7 +281,7 @@ class PublicVerificaIntegrationTest {
         String totpSecret = regJson.get("totpSecret").asText();
         String walletAddress = regJson.get("walletAddress").asText();
 
-        String totpCode = totpService.generateCurrentCode(totpSecret);
+        String totpCode = orologio.prossimoCodice(totpService, totpSecret);
         LoginRequest loginReq = new LoginRequest(email, "PasswordSicura2026!", totpCode);
 
         MvcResult loginResult = mockMvc.perform(post("/api/auth/login")

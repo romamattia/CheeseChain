@@ -53,11 +53,19 @@ public class Lotto {
     @Column(name = "data_produzione", nullable = false)
     private LocalDate dataProduzione;
 
-    @Column(name = "quantita_kg", nullable = false)
-    private Double quantitaKg;
+    @Column(name = "quantita_kg", nullable = false, precision = 12, scale = 2)
+    private BigDecimal quantitaKg;
 
     @Column(length = 1000)
     private String note;
+
+    /** Copia della ragione sociale alla creazione: entra nell'hash e non cambia se l'anagrafica viene aggiornata. */
+    @Column(name = "produttore_ragione_sociale", nullable = false)
+    private String produttoreRagioneSociale;
+
+    /** Copia della località alla creazione, anch'essa inclusa nell'hash. */
+    @Column(name = "produttore_localita", length = 120)
+    private String produttoreLocalita;
 
     @Column(name = "data_hash_sha256", nullable = false, length = 64)
     private String dataHashSha256;

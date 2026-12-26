@@ -1,5 +1,6 @@
 package com.cheesechain.cheesechain.service;
 
+import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -38,6 +39,12 @@ public class KmsService {
         this.masterKeyBase64 = masterKeyBase64;
     }
 
+    /** Controlla la chiave master all'avvio: meglio non partire che fallire alla prima registrazione. */
+    @PostConstruct
+    void validaChiaveMaster() {
+        resolveMasterKey();
+    }
+
     /**
      * Genera un nuovo wallet Ethereum dedicato e restituisce l'indirizzo pubblico
      * insieme alla chiave privata cifrata in AES-256-GCM (Base64).
@@ -59,8 +66,26 @@ public class KmsService {
      * e un tag di autenticazione a 128 bit. Il risultato Base64 contiene [IV || ciphertext+tag].
      */
     public String encryptPrivateKey(String privateKeyHex) {
-        if (privateKeyHex == null || privateKeyHex.isBlank()) {
-            throw new IllegalArgumentException("La chiave privata da cifrare non può essere vuota");
+        return cifra(privateKeyHex);
+    }
+
+    /**
+     * Cifra il secret TOTP con lo stesso schema delle chiavi private: chi legge il database non può generare codici 2FA.
+     */
+    public String encryptTotpSecret(String totpSecret) {
+        return cifra(totpSecret);
+    }
+
+    /**
+     * Decifra il secret TOTP per la sola verifica del codice; il valore in chiaro non va mai salvato o loggato.
+     */
+    public String decryptTotpSecret(String encryptedTotpSecret) {
+        return decifra(encryptedTotpSecret);
+    }
+
+    private String cifra(String testoInChiaro) {
+        if (testoInChiaro == null || testoInChiaro.isBlank()) {
+            throw new IllegalArgumentException("Il valore da cifrare non può essere vuoto");
         }
         try {
             SecretKey masterKey = resolveMasterKey();
@@ -69,14 +94,14 @@ public class KmsService {
 
             Cipher cipher = Cipher.getInstance(AES_GCM_ALGORITHM);
             cipher.init(Cipher.ENCRYPT_MODE, masterKey, new GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv));
-            byte[] cipherText = cipher.doFinal(privateKeyHex.getBytes(StandardCharsets.UTF_8));
+            byte[] cipherText = cipher.doFinal(testoInChiaro.getBytes(StandardCharsets.UTF_8));
 
             byte[] combined = new byte[iv.length + cipherText.length];
             System.arraycopy(iv, 0, combined, 0, iv.length);
             System.arraycopy(cipherText, 0, combined, iv.length, cipherText.length);
             return Base64.getEncoder().encodeToString(combined);
         } catch (GeneralSecurityException e) {
-            throw new IllegalStateException("Errore durante la cifratura AES-256-GCM della chiave privata", e);
+            throw new IllegalStateException("Errore durante la cifratura AES-256-GCM", e);
         }
     }
 
@@ -85,11 +110,15 @@ public class KmsService {
      * Il valore restituito non deve mai essere salvato o loggato in chiaro.
      */
     public String decryptPrivateKey(String encryptedPrivateKey) {
-        if (encryptedPrivateKey == null || encryptedPrivateKey.isBlank()) {
-            throw new IllegalArgumentException("La chiave privata cifrata non può essere vuota");
+        return decifra(encryptedPrivateKey);
+    }
+
+    private String decifra(String valoreCifrato) {
+        if (valoreCifrato == null || valoreCifrato.isBlank()) {
+            throw new IllegalArgumentException("Il valore cifrato non può essere vuoto");
         }
         try {
-            byte[] combined = Base64.getDecoder().decode(encryptedPrivateKey.trim());
+            byte[] combined = Base64.getDecoder().decode(valoreCifrato.trim());
             if (combined.length <= GCM_IV_LENGTH_BYTES) {
                 throw new IllegalArgumentException("Payload cifrato non valido");
             }
@@ -107,7 +136,7 @@ public class KmsService {
         } catch (IllegalArgumentException e) {
             throw e;
         } catch (GeneralSecurityException e) {
-            throw new IllegalStateException("Impossibile decifrare la chiave privata del wallet custodial", e);
+            throw new IllegalStateException("Impossibile decifrare: chiave master errata o dato alterato", e);
         }
     }
 

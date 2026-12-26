@@ -15,7 +15,7 @@ public record LottoResponse(
         String codiceLotto,
         String tipoFormaggio,
         LocalDate dataProduzione,
-        Double quantitaKg,
+        BigDecimal quantitaKg,
         String note,
         String dataHashSha256,
         String txHash,

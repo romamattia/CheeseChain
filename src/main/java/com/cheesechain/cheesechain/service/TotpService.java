@@ -12,6 +12,7 @@ import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Locale;
+import java.util.OptionalLong;
 
 /**
  * Servizio TOTP standard RFC 6238 (HMAC-SHA1, 6 cifre, finestra 30s, tolleranza ±1 step)
@@ -65,29 +66,30 @@ public class TotpService {
     }
 
     /**
-     * Verifica che il codice a 6 cifre corrisponda al secret TOTP entro la finestra di tolleranza ±1 step (±30s).
-     */
-    public boolean verifyCode(String secret, String code) {
-        return verifyCodeAt(secret, code, Instant.now());
-    }
-
-    /**
      * Verifica il codice TOTP rispetto a un istante temporale specifico (con tolleranza ±1 step).
      */
     public boolean verifyCodeAt(String secret, String code, Instant instant) {
+        return trovaStep(secret, code, instant).isPresent();
+    }
+
+    /**
+     * Restituisce l'intervallo di 30 secondi (step) a cui appartiene il codice, oppure vuoto se il codice è errato.
+     * Lo step permette a chi chiama di rifiutare un codice già usato.
+     */
+    public OptionalLong trovaStep(String secret, String code, Instant instant) {
         if (secret == null || secret.isBlank() || code == null) {
-            return false;
+            return OptionalLong.empty();
         }
         String normalizedCode = code.trim();
         if (!normalizedCode.matches("\\d{" + CODE_DIGITS + "}")) {
-            return false;
+            return OptionalLong.empty();
         }
 
         byte[] keyBytes;
         try {
             keyBytes = decodeBase32(secret);
         } catch (IllegalArgumentException e) {
-            return false;
+            return OptionalLong.empty();
         }
 
         long currentStep = instant.getEpochSecond() / TIME_STEP_SECONDS;
@@ -96,10 +98,10 @@ public class TotpService {
         for (int offset = -WINDOW_TOLERANCE_STEPS; offset <= WINDOW_TOLERANCE_STEPS; offset++) {
             String candidate = generateCodeForStep(keyBytes, currentStep + offset);
             if (MessageDigest.isEqual(candidate.getBytes(StandardCharsets.UTF_8), providedBytes)) {
-                return true;
+                return OptionalLong.of(currentStep + offset);
             }
         }
-        return false;
+        return OptionalLong.empty();
     }
 
     private String generateCodeForStep(byte[] keyBytes, long step) {

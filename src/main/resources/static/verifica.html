@@ -151,6 +151,11 @@
     </div>
 </header>
 
+<div id="mock-banner" class="alert alert-warning border-warning rounded-0 text-center fw-semibold mb-0 d-none" role="alert">
+    <i class="bi bi-exclamation-triangle-fill me-1"></i>
+    MODALITÀ DEMO: la blockchain è simulata in memoria. I risultati non hanno valore di certificazione.
+</div>
+
 <main class="container cc-container px-3 py-4">
     <!-- Form ricerca manuale / test rapido -->
     <section class="card cc-card mb-4">
@@ -295,6 +300,14 @@
                         <span class="badge bg-light text-dark border">Live DB</span>
                     </div>
                     <div id="hash-db" class="cc-hash-box"></div>
+                    <div id="local-check" class="mt-2 small fw-semibold d-none"></div>
+                    <details class="mt-2 small">
+                        <summary class="text-muted">Mostra il testo su cui è calcolato l'hash</summary>
+                        <div id="canonical-string" class="cc-hash-box mt-1"></div>
+                        <div class="text-muted mt-1">
+                            Chiunque può ricalcolare lo SHA-256 di questo testo (UTF-8) e confrontarlo con quello su blockchain.
+                        </div>
+                    </details>
                 </div>
 
                 <div class="mb-3">
@@ -389,11 +402,11 @@
 
             if (pianoSaas === "PRO") {
                 badge.classList.add("cc-badge-pro");
-                badge.innerHTML = '<i class="bi bi-award-fill me-1"></i>Produttore Certificato PRO';
+                badge.innerHTML = '<i class="bi bi-award-fill me-1"></i>Produttore verificato';
                 setVisible(wrapper, true);
             } else if (pianoSaas === "CONSORZIO") {
                 badge.classList.add("cc-badge-consorzio");
-                badge.innerHTML = '<i class="bi bi-patch-check-fill me-1"></i>Consorzio Certificato';
+                badge.innerHTML = '<i class="bi bi-patch-check-fill me-1"></i>Produttore verificato &middot; Consorzio';
                 setVisible(wrapper, true);
             } else {
                 setVisible(wrapper, false);
@@ -469,7 +482,7 @@
             document.getElementById("lotto-formaggio").textContent = data.tipoFormaggio || "—";
             document.getElementById("lotto-data").textContent = formatDateIt(data.dataProduzione);
             document.getElementById("lotto-quantita").textContent =
-                data.quantitaKg !== null && data.quantitaKg !== undefined ? data.quantitaKg + " kg" : "—";
+                data.quantitaKg !== null && data.quantitaKg !== undefined ? Number(data.quantitaKg).toFixed(2) + " kg" : "—";
 
             const noteEl = document.getElementById("lotto-note");
             noteEl.textContent = data.note && data.note.trim() ? data.note : "Nessuna nota aggiuntiva";
@@ -482,6 +495,9 @@
             const hashDbEl = document.getElementById("hash-db");
             const hashChainEl = document.getElementById("hash-chain");
             const comparisonAlert = document.getElementById("crypto-comparison-alert");
+
+            document.getElementById("canonical-string").textContent = data.canonicalString || "—";
+            verificaLocale(data);
 
             hashDbEl.textContent = data.hashDbRicalcolato || "—";
             hashChainEl.textContent = data.hashOnChain || (stato === "TAMPERED"
@@ -500,7 +516,9 @@
                 hashDbEl.classList.add("cc-hash-mismatch");
                 hashChainEl.classList.add("cc-hash-mismatch");
                 comparisonAlert.className = "alert alert-danger py-2 px-3 small fw-semibold mb-3";
-                comparisonAlert.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i> Discrepanza critica rilevata: Hash DB &ne; Hash Blockchain!';
+                comparisonAlert.innerHTML = data.hashOnChain && data.hashOnChain === data.hashDbRicalcolato
+                    ? '<i class="bi bi-exclamation-triangle-fill me-1"></i> Gli hash coincidono, ma il firmatario on-chain non è il wallet del produttore!'
+                    : '<i class="bi bi-exclamation-triangle-fill me-1"></i> Discrepanza critica rilevata: Hash DB &ne; Hash Blockchain!';
             } else {
                 comparisonAlert.className = "alert alert-warning py-2 px-3 small fw-semibold mb-3";
                 comparisonAlert.innerHTML = '<i class="bi bi-info-circle-fill me-1"></i> Confronto completo disponibile non appena la lettura on-chain è confermata.';
@@ -518,6 +536,44 @@
             } else {
                 explorerLink.href = "#";
                 setVisible(explorerWrapper, false);
+            }
+        }
+
+        async function sha256Hex(testo) {
+            const bytes = new TextEncoder().encode(testo);
+            const digest = await window.crypto.subtle.digest("SHA-256", bytes);
+            return Array.from(new Uint8Array(digest))
+                .map(b => b.toString(16).padStart(2, "0"))
+                .join("");
+        }
+
+        // Ricalcola l'hash nel browser, senza fidarsi del valore calcolato dal server.
+        // crypto.subtle esiste solo su HTTPS o localhost: altrove si mostra un avviso neutro.
+        async function verificaLocale(data) {
+            const el = document.getElementById("local-check");
+            setVisible(el, true);
+            if (!window.crypto || !window.crypto.subtle || !data.canonicalString) {
+                el.className = "mt-2 small text-muted";
+                el.innerHTML = '<i class="bi bi-info-circle me-1"></i>Ricalcolo locale non disponibile: serve una connessione HTTPS.';
+                return;
+            }
+            try {
+                const hashLocale = await sha256Hex(data.canonicalString);
+                if (!data.hashOnChain) {
+                    el.className = "mt-2 small text-muted";
+                    el.innerHTML = '<i class="bi bi-info-circle me-1"></i>Hash ricalcolato nel browser, ma manca il valore on-chain con cui confrontarlo.';
+                } else if (data.statoVerifica === "AUTHENTIC" && hashLocale === data.hashOnChain.toLowerCase()) {
+                    el.className = "mt-2";
+                    el.innerHTML = '<span class="badge text-bg-success"><i class="bi bi-laptop me-1"></i>Hash verificato anche localmente nel browser</span>';
+                } else if (hashLocale !== data.hashOnChain.toLowerCase()) {
+                    el.className = "mt-2";
+                    el.innerHTML = '<span class="badge text-bg-danger"><i class="bi bi-x-octagon me-1"></i>Il ricalcolo nel browser non corrisponde alla blockchain</span>';
+                } else {
+                    setVisible(el, false);
+                }
+            } catch (_) {
+                el.className = "mt-2 small text-muted";
+                el.textContent = "Ricalcolo locale non riuscito.";
             }
         }
 
@@ -580,6 +636,16 @@
                 eseguiVerifica(lastVerifiedCode);
             }
         });
+
+        // Avviso ben visibile quando il server usa il registro simulato
+        fetch("/api/public/info")
+            .then(resp => resp.ok ? resp.json() : null)
+            .then(info => {
+                if (info && info.networkMode === "mock") {
+                    document.getElementById("mock-banner").classList.remove("d-none");
+                }
+            })
+            .catch(() => { /* il banner è solo informativo */ });
 
         // Avvio automatico se nell'URL è presente ?codice=...
         const params = new URLSearchParams(window.location.search);

@@ -1,12 +1,14 @@
 package com.cheesechain.cheesechain.controller;
 
 import com.cheesechain.cheesechain.config.BlockchainProperties;
+import com.cheesechain.cheesechain.config.ModalitaBlockchain;
 import com.cheesechain.cheesechain.contract.CheeseChainRegistryContract;
-import com.cheesechain.cheesechain.contract.CheeseChainRegistryContract.NotarizzazioneOnChainResult;
+import com.cheesechain.cheesechain.contract.CheeseChainRegistryContract.RicevutaRegistrazione;
 import com.cheesechain.cheesechain.contract.CheeseChainRegistryContract.OnChainLottoRecord;
 import com.cheesechain.cheesechain.dto.CreateLottoRequest;
 import com.cheesechain.cheesechain.dto.LoginRequest;
 import com.cheesechain.cheesechain.dto.RegisterRequest;
+import com.cheesechain.cheesechain.dto.RetryLottoRequest;
 import com.cheesechain.cheesechain.exception.BlockchainUnavailableException;
 import com.cheesechain.cheesechain.model.AuditLog;
 import com.cheesechain.cheesechain.model.Caseificio;
@@ -19,6 +21,7 @@ import com.cheesechain.cheesechain.service.BlockchainService;
 import com.cheesechain.cheesechain.service.TotpService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.cheesechain.cheesechain.support.OrologioDiTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,6 +30,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -34,6 +38,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.web3j.crypto.Credentials;
 import org.web3j.protocol.Web3j;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -48,6 +53,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@Import(OrologioDiTest.Config.class)
 class LottoIntegrationTest {
 
     private static final AtomicBoolean SIMULATE_RPC_DOWN = new AtomicBoolean(false);
@@ -59,7 +65,7 @@ class LottoIntegrationTest {
         CheeseChainRegistryContract testCheeseChainRegistryContract() {
             return new CheeseChainRegistryContract() {
                 @Override
-                public NotarizzazioneOnChainResult registraLotto(Web3j web3j,
+                public RicevutaRegistrazione registraLotto(Web3j web3j,
                                                                  Credentials credentials,
                                                                  long chainId,
                                                                  String contractAddress,
@@ -69,6 +75,17 @@ class LottoIntegrationTest {
                         throw new BlockchainUnavailableException("Nodo RPC Ganache non raggiungibile (simulazione test)");
                     }
                     return super.registraLotto(web3j, credentials, chainId, contractAddress, codiceLotto, dataHashSha256);
+                }
+
+                @Override
+                public OnChainLottoRecord getLottoHash(Web3j web3j,
+                                                       String contractAddress,
+                                                       String produttore,
+                                                       String codiceLotto) {
+                    if (SIMULATE_RPC_DOWN.get()) {
+                        throw new BlockchainUnavailableException("Nodo RPC Ganache non raggiungibile (simulazione test)");
+                    }
+                    return super.getLottoHash(web3j, contractAddress, produttore, codiceLotto);
                 }
             };
         }
@@ -93,6 +110,9 @@ class LottoIntegrationTest {
     private TotpService totpService;
 
     @Autowired
+    private OrologioDiTest orologio;
+
+    @Autowired
     private BlockchainService blockchainService;
 
     @Autowired
@@ -101,7 +121,7 @@ class LottoIntegrationTest {
     @BeforeEach
     void setUp() {
         SIMULATE_RPC_DOWN.set(false);
-        blockchainProperties.setMode("mock");
+        blockchainProperties.setMode(ModalitaBlockchain.MOCK);
         blockchainService.clearMockRegistry();
         auditLogRepository.deleteAll();
         lottoRepository.deleteAll();
@@ -111,13 +131,13 @@ class LottoIntegrationTest {
     @Test
     void creazioneLottoCon2faValidaNotarizzaConSuccessoERicercaFunziona() throws Exception {
         AuthSession session = registerAndLogin("Caseificio Puglia", "puglia@caseificio.it");
-        String totpCode = totpService.generateCurrentCode(session.totpSecret());
+        String totpCode = orologio.prossimoCodice(totpService, session.totpSecret());
 
         CreateLottoRequest request = new CreateLottoRequest(
                 "LOTTO-2026-101",
                 "Burrata di Andria IGP",
                 LocalDate.of(2026, 11, 30),
-                42.5,
+                new BigDecimal("42.5"),
                 "Latte crudo 100% locale",
                 totpCode
         );
@@ -132,7 +152,7 @@ class LottoIntegrationTest {
                 .andExpect(jsonPath("$.stato").value("NOTARIZED"))
                 .andExpect(jsonPath("$.dataHashSha256").value(org.hamcrest.Matchers.matchesPattern("^[0-9a-f]{64}$")))
                 .andExpect(jsonPath("$.txHash").value(org.hamcrest.Matchers.matchesPattern("^0x[0-9a-f]{64}$")))
-                .andExpect(jsonPath("$.gasUsed").value(65000))
+                .andExpect(jsonPath("$.gasUsed").value(90000))
                 .andExpect(jsonPath("$.gasCostEur").value(0.003))
                 .andReturn();
 
@@ -141,7 +161,7 @@ class LottoIntegrationTest {
         String txHash = body.get("txHash").asText();
 
         // Verifica coerenza memoria mock on-chain (predisposta per Blocco 4)
-        OnChainLottoRecord onChain = blockchainService.getLottoHash("LOTTO-2026-101");
+        OnChainLottoRecord onChain = blockchainService.getLottoHash(session.walletAddress(), "LOTTO-2026-101");
         assertThat(onChain.exists()).isTrue();
         assertThat(onChain.hashDati()).isEqualTo(dataHash);
         assertThat(onChain.produttore()).isEqualToIgnoringCase(session.walletAddress());
@@ -176,14 +196,14 @@ class LottoIntegrationTest {
     @Test
     void creazioneLottoCon2faErrataRestituisce401ERegistraAuditFailure() throws Exception {
         AuthSession session = registerAndLogin("Caseificio Bari", "bari@caseificio.it");
-        String validCode = totpService.generateCurrentCode(session.totpSecret());
+        String validCode = orologio.prossimoCodice(totpService, session.totpSecret());
         String wrongCode = validCode.equals("000000") ? "999999" : "000000";
 
         CreateLottoRequest request = new CreateLottoRequest(
                 "LOTTO-2026-2FA-ERR",
                 "Mozzarella Fior di Latte",
                 LocalDate.of(2026, 11, 30),
-                15.0,
+                new BigDecimal("15.0"),
                 null,
                 wrongCode
         );
@@ -214,19 +234,20 @@ class LottoIntegrationTest {
                     .codiceLotto("LOTTO-SEED-" + i)
                     .tipoFormaggio("Scamorza")
                     .dataProduzione(LocalDate.now())
-                    .quantitaKg(10.0)
+                    .quantitaKg(new BigDecimal("10.0"))
+                    .produttoreRagioneSociale("Caseificio Limite")
                     .dataHashSha256("a".repeat(64))
                     .stato(StatoNotarizzazione.NOTARIZED)
                     .caseificio(caseificio)
                     .build());
         }
 
-        String totpCode = totpService.generateCurrentCode(session.totpSecret());
+        String totpCode = orologio.prossimoCodice(totpService, session.totpSecret());
         CreateLottoRequest request = new CreateLottoRequest(
                 "LOTTO-2026-OVER-LIMIT",
                 "Scamorza Affumicata",
                 LocalDate.now(),
-                10.0,
+                new BigDecimal("10.0"),
                 null,
                 totpCode
         );
@@ -243,10 +264,10 @@ class LottoIntegrationTest {
     @Test
     void simulazioneErroreRpcSalvaPendingOnChainERetryCompletaNotarizzazione() throws Exception {
         AuthSession session = registerAndLogin("Caseificio Resiliente", "resiliente@caseificio.it");
-        String totpCode = totpService.generateCurrentCode(session.totpSecret());
+        String totpCode = orologio.prossimoCodice(totpService, session.totpSecret());
 
         // Attiva modalità real con simulazione nodo RPC non raggiungibile
-        blockchainProperties.setMode("real");
+        blockchainProperties.setMode(ModalitaBlockchain.REAL);
         blockchainProperties.setContractAddress("0x1111111111111111111111111111111111111111");
         SIMULATE_RPC_DOWN.set(true);
 
@@ -254,7 +275,7 @@ class LottoIntegrationTest {
                 "LOTTO-2026-RPC-DOWN",
                 "Caciocavallo Silano DOP",
                 LocalDate.of(2026, 11, 30),
-                30.0,
+                new BigDecimal("30.0"),
                 "Stagionatura in grotta",
                 totpCode
         );
@@ -278,10 +299,12 @@ class LottoIntegrationTest {
 
         // Ripristina nodo disponibile (modalità mock) ed esegue retry
         SIMULATE_RPC_DOWN.set(false);
-        blockchainProperties.setMode("mock");
+        blockchainProperties.setMode(ModalitaBlockchain.MOCK);
 
         mockMvc.perform(post("/api/lotti/LOTTO-2026-RPC-DOWN/retry")
-                        .header("Authorization", "Bearer " + session.jwt()))
+                        .header("Authorization", "Bearer " + session.jwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoRetry(session)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.codiceLotto").value("LOTTO-2026-RPC-DOWN"))
                 .andExpect(jsonPath("$.stato").value("NOTARIZED"))
@@ -297,7 +320,9 @@ class LottoIntegrationTest {
 
         // Un ulteriore retry su un lotto già NOTARIZED deve restituire 400
         mockMvc.perform(post("/api/lotti/LOTTO-2026-RPC-DOWN/retry")
-                        .header("Authorization", "Bearer " + session.jwt()))
+                        .header("Authorization", "Bearer " + session.jwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoRetry(session)))
                 .andExpect(status().isBadRequest());
     }
 
@@ -306,12 +331,12 @@ class LottoIntegrationTest {
         AuthSession tenant1 = registerAndLogin("Caseificio Uno", "uno@caseificio.it");
         AuthSession tenant2 = registerAndLogin("Caseificio Due", "due@caseificio.it");
 
-        String totpCode1 = totpService.generateCurrentCode(tenant1.totpSecret());
+        String totpCode1 = orologio.prossimoCodice(totpService, tenant1.totpSecret());
         CreateLottoRequest request = new CreateLottoRequest(
                 "LOTTO-TENANT-1",
                 "Ricotta Forte",
                 LocalDate.of(2026, 11, 30),
-                8.0,
+                new BigDecimal("8.0"),
                 null,
                 totpCode1
         );
@@ -347,8 +372,15 @@ class LottoIntegrationTest {
                 .andExpect(status().isNotFound());
 
         mockMvc.perform(post("/api/lotti/LOTTO-TENANT-1/retry")
-                        .header("Authorization", "Bearer " + tenant2.jwt()))
+                        .header("Authorization", "Bearer " + tenant2.jwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoRetry(tenant2)))
                 .andExpect(status().isNotFound());
+    }
+
+    private String corpoRetry(AuthSession session) throws Exception {
+        return objectMapper.writeValueAsString(
+                new RetryLottoRequest(orologio.prossimoCodice(totpService, session.totpSecret())));
     }
 
     private AuthSession registerAndLogin(String ragioneSociale, String email) throws Exception {
@@ -356,7 +388,7 @@ class LottoIntegrationTest {
                 ragioneSociale,
                 email,
                 "PasswordSicura2026!",
-                "IT12345678901",
+                "IT" + Math.abs(email.hashCode()),
                 "Bari"
         );
 
@@ -371,7 +403,7 @@ class LottoIntegrationTest {
         String totpSecret = regJson.get("totpSecret").asText();
         String walletAddress = regJson.get("walletAddress").asText();
 
-        String totpCode = totpService.generateCurrentCode(totpSecret);
+        String totpCode = orologio.prossimoCodice(totpService, totpSecret);
         LoginRequest loginReq = new LoginRequest(email, "PasswordSicura2026!", totpCode);
 
         MvcResult loginResult = mockMvc.perform(post("/api/auth/login")

@@ -2,7 +2,7 @@
 
 **Corso di Ingegneria del Software — Gruppo 62 (Macro-tema: Blockchain)**  
 **Autori:** Mattia Roma, Federico Tanzarella  
-**Stato del progetto:** Milestone M3 raggiunta (29 Novembre 2026 — Fine Settimana 8/12)  
+**Stato del progetto:** Sviluppo di M4 completato; aggiornamento dei diagrammi UML e fase W5 in corso (Dicembre 2026)  
 **Case Study:** Applicazione su caseificio artigianale reale
 
 ---
@@ -52,7 +52,7 @@ CheeseChain adotta un'architettura **ibrida Web2/Web3** che separa la gestione o
 * **Backend:** **Java** con **Spring Boot** (API REST, logica applicativa, calcolo impronte SHA-256, generazione QR Code).
 * **Database (Off-chain):** **PostgreSQL** (`cheesechain_db`) per l'archiviazione strutturata di anagrafiche, metadati dei lotti, audit log e *Transaction Hash*.
 * **Integrazione Web3:** libreria Java **Web3j** per la comunicazione tra backend e Smart Contract.
-* **Smart Contract:** **Solidity** (`CheeseChain.sol`), compatibile con l'ecosistema **EVM**.
+* **Smart Contract:** **Solidity** (`CheeseChainRegistry.sol`, `^0.8.19`), compatibile con l'ecosistema **EVM**.
 * **Frontend:** **HTML5 / CSS3 / JavaScript / Bootstrap**, suddiviso in:
   * **Dashboard B2B** (`dashboard.html`) per il produttore;
   * **Pagina B2C mobile-first** (`verifica.html`) in sola lettura per il consumatore finale.
@@ -62,8 +62,9 @@ CheeseChain adotta un'architettura **ibrida Web2/Web3** che separa la gestione o
   * *Produzione (Mainnet):* reti Proof-of-Stake / Layer-2 **EVM-compatibili** a bassissimo costo operativo e alta scalabilità (es. **Polygon PoS Mainnet**, **Arbitrum** o **Base**), in piena coerenza con lo stack Solidity/Web3j.
 
 ### Pilastri di Sicurezza (Digitale e Fisica)
-* **Gestione Sicura delle Chiavi (KMS & Custodial Wallets):** per evitare che il provider SaaS detenga una singola chiave privata globale, il sistema prevede un **Key Management System (KMS)** cloud-based con wallet *Custodial* segregati per singolo caseificio (`NFR-S2`).
-* **Principio di Non-Ripudio (2FA):** l'autorizzazione alla firma della transazione via Web3j è subordinata a un'autenticazione a due fattori (**2FA**) da parte del casaro, registrata in un audit log inconfutabile (`NFR-S3`).
+* **Gestione Sicura delle Chiavi (KMS & Custodial Wallets):** per evitare che il provider SaaS detenga una singola chiave privata globale, il servizio **KMS** genera un wallet *Custodial* segregato per ogni caseificio (`NFR-S2`) e ne salva la chiave privata cifrata in **AES-256-GCM**. Nel prototipo il KMS è un componente applicativo locale, con chiave master fornita via configurazione; in produzione la chiave master andrebbe affidata a un KMS cloud o a un HSM.
+* **Principio di Non-Ripudio (2FA):** l'autorizzazione alla firma della transazione via Web3j è subordinata a un'autenticazione a due fattori (**2FA**) da parte del casaro, registrata nell'audit log (`NFR-S3`, `FR-S6`). Ogni codice OTP vale **una sola volta**, dopo 5 codici errati in 15 minuti la verifica si blocca (HTTP 429) e il secret TOTP è cifrato sul database. Anche il *retry* richiede un nuovo codice.
+* **Audit log append-only:** l'entità `AuditLog` non ha setter ed è `@Immutable` per Hibernate; su PostgreSQL il trigger [`docs/postgres-audit-trigger.sql`](docs/postgres-audit-trigger.sql) rifiuta `UPDATE`, `DELETE` e `TRUNCATE`.
 * **Risoluzione dell'*Oracle Problem* (*Tamper-Evident QR Seals*):** per ancorare l'immutabilità digitale al prodotto fisico e impedire la clonazione dell'etichetta su formaggi contraffatti, il QR Code viene applicato su **sigilli olografici distruttibili antieffrazione** a chiusura della confezione (`NFR-S4`). Ogni tentativo di rimozione ne provoca la distruzione irreversibile.
 
 ---
@@ -71,9 +72,9 @@ CheeseChain adotta un'architettura **ibrida Web2/Web3** che separa la gestione o
 ## 4. Flusso Operativo (Workflow End-to-End)
 
 1. **Registrazione Lotto (B2B):** il casaro accede alla Dashboard con credenziali protette e 2FA, inserisce i metadati del lotto (codice lotto, tipologia formaggio, data di produzione, quantità, note) e avvia la certificazione.
-2. **Hashing e Notarizzazione Ibrida:** il backend Spring Boot salva i dati in chiaro su **PostgreSQL**, calcola l'impronta crittografica **SHA-256** del lotto e, tramite **Web3j** (utilizzando il wallet segregato nel KMS), invia la transazione allo Smart Contract per registrare l'hash on-chain in modo immutabile, memorizzando il *Transaction Hash*.
+2. **Hashing e Notarizzazione Ibrida:** il backend Spring Boot salva i dati in chiaro su **PostgreSQL**, calcola l'impronta crittografica **SHA-256** del lotto (compresi denominazione e località del produttore in quel momento) e, tramite **Web3j** (utilizzando il wallet segregato nel KMS), invia la transazione allo Smart Contract per registrare l'hash on-chain in modo immutabile, memorizzando il *Transaction Hash*.
 3. **Emissione QR Code *Tamper-Evident*:** il sistema genera un QR Code univoco associato al lotto, scaricabile dal caseificio per la stampa su sigillo antieffrazione.
-4. **Verifica Matematica (B2C):** il consumatore inquadra il sigillo con la fotocamera dello smartphone (senza app dedicate). La pagina `verifica.html` recupera i dati in chiaro dal database relazionale, **ricalcola in tempo reale l'hash SHA-256** e interroga in sola lettura lo Smart Contract per estrarre l'hash originale depositato alla produzione. La certificazione risulta valida solo se i due hash coincidono esattamente, rilevando istantaneamente qualsiasi manomissione del database.
+4. **Verifica Matematica (B2C):** il consumatore inquadra il sigillo con la fotocamera dello smartphone (senza app dedicate). La pagina `verifica.html` recupera i dati in chiaro dal database relazionale, **ricalcola in tempo reale l'hash SHA-256** e interroga in sola lettura lo Smart Contract per estrarre l'hash originale depositato alla produzione. La certificazione risulta valida solo se i due hash coincidono e se il firmatario on-chain è il wallet del produttore. La pagina ripete il calcolo **anche nel browser**, partendo dal testo pubblico (`canonicalString`) restituito dall'API.
 
 ---
 
@@ -86,21 +87,27 @@ La specifica completa è raccolta nel documento `62_Requisiti-Sistema_Roma_Chees
   * `FR-U1` — Accesso sicuro B2B alla dashboard riservata.
   * `FR-U2` — Inserimento dati anagrafici e operativi di un nuovo lotto.
   * `FR-U3` — Scansione QR Code e visualizzazione pubblica B2C della scheda lotto.
+  * `FR-U4` — Gestione del profilo del caseificio (dati anagrafici) e del piano SaaS, con soglia mensile dei lotti.
+  * `FR-U5` — Storico dei lotti con ricerca e report mensile su lotti e *Gas Fees*.
 * **Sistema (Backend / Web3):**
   * `FR-S1` — Calcolo automatico dell'impronta crittografica SHA-256.
   * `FR-S2` — Notarizzazione on-chain dell'hash tramite Smart Contract e recupero del *Transaction Hash*.
   * `FR-S3` — Persistenza off-chain dei metadati del lotto e del riferimento transazione su PostgreSQL.
   * `FR-S4` — Generazione del QR Code univoco scaricabile per la stampa.
   * `FR-S5` — Verifica matematica B2C mediante ricalcolo SHA-256 e confronto con l'hash on-chain.
+  * `FR-S6` — Registro di audit non modificabile per eventi 2FA, firme KMS ed esiti on-chain.
 
 ### Requisiti Non Funzionali (NFR)
 * **Usabilità:** `NFR-U1` (Astrazione Web3 lato B2B), `NFR-U2` (Interfaccia B2C *mobile-first* accessibile da browser standard).
 * **Architettura, Sicurezza e Prestazioni:**
-  * `NFR-S1` — Vincolo stack tecnologico: Java/Spring Boot, PostgreSQL, Web3j, Solidity su rete EVM-compatibile.
+  * `NFR-S1a` — Vincolo backend e database: Java/Spring Boot e PostgreSQL.
+  * `NFR-S1b` — Vincolo blockchain: Smart Contract Solidity su rete EVM-compatibile, integrati con Web3j.
   * `NFR-S2` — KMS con portafogli *Custodial* segregati per caseificio.
   * `NFR-S3` — Autorizzazione firma transazione subordinata a 2FA (*Non-Ripudio*).
   * `NFR-S4` — Applicazione dei QR Code su sigilli fisici *Tamper-Evident*.
-  * `NFR-S5` — Rete PoS/L2 EVM-compatibile con tempo di validazione $< 15\text{ s}$ e Gas Fee $\le 0{,}01\text{ €}$ per lotto notarizzato.
+  * `NFR-S5a` — Rete PoS/L2 EVM-compatibile con tempo di conferma $< 15\text{ s}$ in produzione.
+  * `NFR-S5b` — Gas Fee $\le 0{,}01\text{ €}$ per lotto notarizzato sulla rete di produzione.
+  * `NFR-S6` — Resilienza RPC: lotto conservato in `PENDING_ONCHAIN`, retry idempotente senza doppie scritture, QR Code disponibile solo dopo la conferma on-chain.
 
 ---
 
@@ -112,7 +119,7 @@ Le scelte progettuali e la roadmap di scalabilità sono supportate dall'analisi 
 2. **Varavallo et al. (2022)** — *Traceability Platform Based on Green Blockchain: An Application Case Study in Dairy Supply Chain*, Sustainability (MDPI). *(Caso reale Fontina DOP, sostenibilità economica delle Gas Fees per PMI tramite architetture Green Blockchain — Algorand nello studio di riferimento).*
 3. **Khanna et al. (2022)** — *Blockchain-Enabled Supply Chain platform for Indian Dairy Industry: Safety and Traceability*, Foods, 11(17), 2716. *(Architettura a strati e Smart Contract per trasparenza trustless).*
 4. **MATEC Web of Conferences (2022)** — *Research on the whole chain traceability system of dairy products*. *(Consortium Blockchain come modello di scale-up per consorzi locali).*
-5. **All Commerce Journal (2025)** — *Blockchain-based smart dairy supply chain: Catching the digital transformation*. *(Caso Amul, inefficienza delle etichette cartacee, ecosistema EVM).*
+5. **Miranda & Shukla (2025)** — *Blockchain-based smart dairy supply chain: Catching the momentum for digital transformation*, Asian Journal of Management and Commerce, 6(1), 502–514. *(Caso Amul, inefficienza delle etichette cartacee, ecosistema EVM).*
 6. **Bosona & Gebresenbet (2023)** — *The Role of Blockchain Technology in Promoting Traceability Systems in Agri-Food Production and Supply Chains*. *(Sensori wireless WSN e IoT per ancoraggio fisico-digitale).*
 7. **Serrano-Torres et al. (2025)** — *Transformation of the Dairy Supply Chain Through Artificial Intelligence: A Systematic Review*, Sustainability, 17(00982). *(Biosensori IoT e AI per controllo preventivo qualità latte).*
 8. **Melissari et al. (2024)** — *Experiences Using Ethereum and Quorum Blockchain Smart Contracts in Dairy Production*, Journal of Sensor and Actuator Networks, 13(1), 6. *(Caso Feta DOP, architettura dual-chain e tracciabilità end-to-end multi-attore).*
@@ -123,14 +130,14 @@ Le scelte progettuali e la roadmap di scalabilità sono supportate dall'analisi 
 
 Il progetto segue un processo ibrido **Water-Scrum-Fall** su 12 settimane lavorative (**1° Ottobre – 30 Dicembre 2026**) con team di 2 sviluppatori (**Dev 1:** Backend, Solidity, Web3j, KMS; **Dev 2:** PostgreSQL, Frontend B2B/B2C, QA/Case Study).
 
-| Macro-fase | Periodo | Attività principali | Stato al 29/11 |
+| Macro-fase | Periodo | Attività principali | Stato a fine Dicembre |
 | :--- | :--- | :--- | :--- |
 | **W1 — Avvio e Analisi Preliminare** | S1–S2 (Ott) | Analisi dominio, requisiti preliminari, ricerca iniziale e stack (`M1`) | Completata |
 | **W2 — Progettazione Core e Setup** | S3–S4 (Ott) | Schema PostgreSQL, contratti API REST, Git, CI, Testnet (`M2`) | Completata |
 | **W3 — Sviluppo Iterativo (Sprint 1–2)** | S5–S8 (Nov) | Smart Contract Solidity, API Java, Dashboard B2B, Verifica B2C, connettore Web3j (`M3`) | Completata |
-| **W4 — Consegne Documentali Intermedie** | S6–S8 (Nov) | *Stato dell'Arte* (8/11), *Requisiti di Sistema* (18/11), *Gantt e Analisi dei Costi* (29/11) | Completata / In consegna |
-| **W3.5 — Sprint 3 (Proiezione)** | S9–S10 (30/11–13/12) | Integrazione completa B2B/B2C, KMS/2FA, Gas Fees, piani SaaS e diagrammi **UML** definitivi (`M4`) | Pianificata |
-| **W5 — Validazione, Collaudo e Chiusura** | S11–S12 (14–30/12) | Test di sistema, **collaudo sul campo nel caseificio pilota**, bug fixing, documentazione finale (`M5`) | Pianificata |
+| **W4 — Consegne Documentali Intermedie** | S6–S8 (Nov) | *Stato dell'Arte* (8/11), *Requisiti di Sistema* (18/11), *Gantt e Analisi dei Costi* (29/11) | Completata |
+| **W3.5 — Sprint 3** | S9–S10 (30/11–13/12) | Integrazione completa B2B/B2C, KMS/2FA, Gas Fees, piani SaaS e diagrammi **UML** definitivi (`M4`) | Codice completato, UML in aggiornamento |
+| **W5 — Validazione, Collaudo e Chiusura** | S11–S12 (14–30/12) | Test di sistema, **collaudo sul campo nel caseificio pilota**, bug fixing, documentazione finale (`M5`) | In corso |
 
 ---
 
@@ -147,7 +154,7 @@ L'analisi economica completa è riportata nel documento `62_Gantt-Costi_Roma_Che
 
 ### Costi Operativi (OPEX) e Sigilli Fisici
 * **Infrastruttura Cloud (Fissi):** backend Java, PostgreSQL managed, SSL e backup $\approx 100\text{ €/mese}$ in avvio.
-* **Gas Fees Blockchain (Variabili):** $0{,}001 - 0{,}005\text{ €/lotto}$ su reti PoS/L2 EVM-compatibili (rispettando `NFR-S5` $\le 0{,}01\text{ €/lotto}$).
+* **Gas Fees Blockchain (Variabili):** $0{,}001 - 0{,}005\text{ €/lotto}$ su reti PoS/L2 EVM-compatibili (rispettando `NFR-S5b` $\le 0{,}01\text{ €/lotto}$).
 * **Manutenzione:** $15 - 20\%$ annuo del costo di sviluppo.
 * **Sigilli *Tamper-Evident* (`NFR-S4`):** il costo fisico delle etichette distruttibili ($0{,}03 - 0{,}10\text{ €/sigillo}$ in bobina) resta un costo ordinario di packaging a carico del caseificio (non incluso negli OPEX SaaS; possibile servizio opzionale di *upselling* futuro).
 
@@ -156,7 +163,7 @@ L'analisi economica completa è riportata nel documento `62_Gantt-Costi_Roma_Che
 | Piano SaaS | Volume incluso | Canone/mese | Costi var. (Gas/Cloud/Supporto) | Margine stimato/mese |
 | :--- | :--- | ---: | ---: | ---: |
 | **Piano Base** | Fino a 100 lotti/mese | $29\text{ €}$ | $\approx 4\text{ €}$ | $\approx 25\text{ €}$ |
-| **Piano Pro** | Fino a 500 lotti/mese + Branding B2C | $79\text{ €}$ | $\approx 9\text{ €}$ | $\approx 70\text{ €}$ |
+| **Piano Pro** | Fino a 500 lotti/mese + Badge produttore verificato | $79\text{ €}$ | $\approx 9\text{ €}$ | $\approx 70\text{ €}$ |
 | **Piano Consorzio** | Fino a 2.500 lotti/mese + Export audit | $169\text{ €}$ | $\approx 24\text{ €}$ | $\approx 145\text{ €}$ |
 
 Con un mix clienti $50\%$ Base / $35\%$ Pro / $15\%$ Consorzio (margine medio ponderato $\approx 59\text{ €/mese}$):
@@ -176,7 +183,8 @@ CheeseChain/
 ├── contracts/
 │   └── CheeseChainRegistry.sol                  # Smart Contract Solidity (^0.8.19, EVM-compatibile)
 ├── docs/
-│   └── ARCHITETTURA.md                          # Specifica tecnica, modello dati, regola SHA-256 e API REST
+│   ├── ARCHITETTURA.md                          # Specifica tecnica, modello dati, regola SHA-256 e API REST
+│   └── postgres-audit-trigger.sql               # Trigger PostgreSQL che rende append-only la tabella audit_logs
 ├── src/
 │   ├── main/
 │   │   ├── java/com/cheesechain/cheesechain/
@@ -186,7 +194,7 @@ CheeseChain/
 │   │   │   ├── model/                           # Entità JPA (Caseificio, Lotto, AuditLog) ed enum (PianoSaaS, StatoNotarizzazione)
 │   │   │   ├── repository/                      # Interfacce Spring Data JPA
 │   │   │   ├── dto/                             # DTO per richieste e risposte REST (B2B e B2C)
-│   │   │   ├── service/                         # KmsService (AES-256-GCM), TotpService (2FA), HashService (SHA-256),
+│   │   │   ├── service/                         # KmsService (AES-256-GCM), TotpService e DueFattoriService (2FA), HashService (SHA-256),
 │   │   │   │                                    # BlockchainService (mock/real), QrCodeService (ZXing), LottoService,
 │   │   │   │                                    # VerificaService, ReportService, AuthService, AuditLogService
 │   │   │   ├── controller/                      # API REST (/api/auth, /api/caseificio, /api/lotti, /api/report, /api/audit, /api/public)
@@ -199,7 +207,7 @@ CheeseChain/
 │   │           ├── login.html                   # Registrazione Caseificio (con QR 2FA offline) e Login TOTP
 │   │           ├── dashboard.html               # Dashboard B2B (notarizzazione, QR, retry RPC, report Gas Fees, piani SaaS, audit)
 │   │           └── verifica.html                # Interfaccia B2C mobile-first (verifica matematica hash DB vs Blockchain)
-│   └── test/                                    # 32 test automatici (KMS, TOTP, Auth/JWT, Lotti/Retry, Anti-Manomissione, Report, QR)
+│   └── test/                                    # 83 test automatici (KMS, 2FA monouso, Auth/JWT, Lotti/Retry, Anti-Manomissione, Concorrenza, Report, QR)
 ├── AGENTS.md                                    # Linee guida architetturali e vincoli di sviluppo
 ├── mvnw / mvnw.cmd                              # Maven Wrapper
 ├── pom.xml                                      # Dipendenze Maven (Spring Boot 3.4.5, Java 21, PostgreSQL, Web3j, ZXing, JJWT)
@@ -222,11 +230,20 @@ CheeseChain/
    # Windows (PowerShell)
    Copy-Item src\main\resources\application-local.properties.example src\main\resources\application-local.properties
    ```
-   Compilare nel nuovo file le credenziali di `cheesechain_db`, le chiavi locali (`cheesechain.kms.master-key`, `cheesechain.jwt.secret`) e la modalità blockchain:
-   * **`cheesechain.blockchain.mode=mock`**: avvio immediato senza nodo esterno (registro on-chain simulato in memoria).
+   Compilare nel nuovo file le credenziali di `cheesechain_db`, le chiavi locali (`cheesechain.kms.master-key`, `cheesechain.jwt.secret`) e la modalità blockchain. Se manca una chiave o la modalità non è `mock` o `real`, l'applicazione **non si avvia**.
+   * **`cheesechain.blockchain.mode=mock`**: avvio immediato senza nodo esterno. Il registro è simulato in memoria e **si azzera a ogni riavvio**; le pagine mostrano il banner "MODALITÀ DEMO".
    * **`cheesechain.blockchain.mode=real`**: dopo il deploy di `contracts/CheeseChainRegistry.sol` (compilatore Solidity `0.8.19`), impostare `rpc-url`, `chain-id` (`1337` per Ganache, `80002` per Polygon Amoy, `11155111` per Sepolia), `contract-address` e `sponsor-private-key` (wallet Gas Sponsor che finanzia automaticamente i wallet custodial dei caseifici).
+   * **`cheesechain.blockchain.eth-eur-rate`**: prezzo in euro della moneta nativa della rete (ETH, oppure POL su Polygon). In `real` il costo mostrato è `gas usato × prezzo effettivo del gas × cambio`; in `mock` è una stima configurata.
 
-3. **Esecuzione della suite di test (32 test automatici):**
+3. **Deploy dello Smart Contract su Ganache (solo modalità `real`):**
+   1. Avviare Ganache con chain ID `1337` e RPC `http://127.0.0.1:7545`.
+   2. In [Remix](https://remix.ethereum.org) aprire `contracts/CheeseChainRegistry.sol` e compilarlo con Solidity `0.8.19`.
+   3. In *Deploy & Run* scegliere *Dev - Ganache Provider*, indicare l'URL RPC ed eseguire **Deploy**.
+   4. Copiare l'indirizzo del contratto in `cheesechain.blockchain.contract-address` e la chiave di un account Ganache di sviluppo in `sponsor-private-key`, poi avviare l'applicazione.
+
+   A ogni modifica del contratto o nuova chain Ganache servono un nuovo deploy e il nuovo indirizzo: i lotti notarizzati sul contratto precedente non risultano più verificabili.
+
+4. **Esecuzione della suite di test (83 test automatici):**
    ```bash
    # Linux / macOS
    ./mvnw test
@@ -235,7 +252,7 @@ CheeseChain/
    .\mvnw.cmd test
    ```
 
-4. **Avvio dell'applicazione:**
+5. **Avvio dell'applicazione:**
    ```bash
    # Linux / macOS
    ./mvnw spring-boot:run
@@ -244,11 +261,25 @@ CheeseChain/
    .\mvnw.cmd spring-boot:run
    ```
 
-5. **Accesso alle interfacce locali:**
+6. **Attivazione dell'audit log append-only (una volta, dopo il primo avvio):**
+   ```bash
+   psql -U postgres -d cheesechain_db -f docs/postgres-audit-trigger.sql
+   ```
+
+   > **Aggiornamento da una versione precedente:** il formato dell'hash, i secret TOTP cifrati e il tipo di `quantita_kg` sono cambiati. Un database creato prima va ricreato vuoto: account e lotti di prova esistenti non sono riutilizzabili.
+
+7. **Accesso alle interfacce locali:**
    * **Home / Landing Page:** `http://localhost:8080/`
    * **Registrazione e Login 2FA (B2B):** `http://localhost:8080/login.html`
    * **Dashboard Produttore (B2B):** `http://localhost:8080/dashboard.html`
    * **Verifica Pubblica Certificato (B2C):** `http://localhost:8080/verifica.html`
+
+### Limiti Noti del Prototipo
+* **KMS locale:** la chiave master è nella configurazione del server, non in un KMS cloud o HSM.
+* **Associazione caseificio–wallet:** è garantita dal database della piattaforma. La blockchain prova che i dati non sono cambiati e quale wallet li ha firmati, non chi sia il titolare di quel wallet.
+* **Audit log:** il trigger blocca le modifiche ordinarie, ma il proprietario della tabella o un superutente PostgreSQL può rimuoverlo.
+* **Dato iniziale:** la blockchain non verifica che quanto dichiarato dal produttore sia vero (*garbage in, garbage out*).
+* **Sessione:** il token JWT è conservato nel `localStorage` del browser e non è attiva una *Content Security Policy*.
 
 ---
 

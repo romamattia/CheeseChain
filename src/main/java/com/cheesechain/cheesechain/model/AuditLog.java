@@ -7,25 +7,29 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 import lombok.ToString;
+
+import org.hibernate.annotations.Immutable;
 
 import java.time.LocalDateTime;
 
 /**
  * Entità JPA per il registro di audit di sicurezza (2FA, KMS, notarizzazioni).
+ * È append-only: nessun setter e Hibernate ignora ogni modifica (@Immutable).
+ * Su PostgreSQL la stessa regola è imposta dal trigger in docs/postgres-audit-trigger.sql.
  */
 @Entity
 @Table(name = "audit_logs")
+@Immutable
 @Getter
-@Setter
-@NoArgsConstructor
-@AllArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
 @Builder
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 @ToString

@@ -35,6 +35,8 @@ public class VerificaService {
 
     /**
      * Esegue la verifica crittografica pubblica di un lotto dato il suo codice univoco.
+     * La blockchain viene interrogata sempre, qualunque sia lo stato salvato sul database:
+     * lo stato è un dato off-chain e chi manomette il database potrebbe alterarlo.
      */
     public VerificaPubblicaResponse verificaLotto(String codiceLotto) {
         if (codiceLotto == null || codiceLotto.isBlank()) {
@@ -46,111 +48,75 @@ public class VerificaService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Nessun certificato trovato per il codice lotto: " + codiceNormalizzato
                 ));
+        String walletProduttore = lotto.getCaseificio().getWalletAddress();
 
-        Caseificio caseificio = lotto.getCaseificio();
-        String hashDbRicalcolato = hashService.calcolaHashLotto(lotto);
-        String networkMode = blockchainProperties.isRealMode() ? "real" : "mock";
-
-        if (lotto.getStato() == StatoNotarizzazione.PENDING_ONCHAIN
-                || lotto.getStato() == StatoNotarizzazione.FAILED) {
+        OnChainLottoRecord onChain;
+        try {
+            onChain = blockchainService.getLottoHash(walletProduttore, codiceNormalizzato);
+        } catch (BlockchainUnavailableException ex) {
             return buildResponse(
-                    false,
-                    STATO_PENDING,
-                    "La notarizzazione on-chain di questo lotto è in attesa di conferma sulla blockchain.",
+                    STATO_RPC_UNAVAILABLE,
+                    "Nodo blockchain temporaneamente non raggiungibile in lettura: impossibile completare la verifica crittografica on-chain in questo momento.",
                     lotto,
-                    caseificio,
-                    hashDbRicalcolato,
-                    null,
-                    null,
-                    null,
-                    networkMode,
                     null
             );
         }
 
-        String explorerTxUrl = buildExplorerTxUrl(lotto.getTxHash());
+        if (!onChain.exists()) {
+            return lotto.getStato() == StatoNotarizzazione.NOTARIZED
+                    ? buildResponse(STATO_TAMPERED, messaggioRecordAssente(), lotto, null)
+                    : buildResponse(
+                            STATO_PENDING,
+                            "La notarizzazione on-chain di questo lotto è in attesa di conferma sulla blockchain.",
+                            lotto,
+                            null
+                    );
+        }
 
-        try {
-            OnChainLottoRecord onChain = blockchainService.getLottoHash(codiceNormalizzato);
-
-            if (!onChain.exists()) {
-                return buildResponse(
-                        false,
-                        STATO_TAMPERED,
-                        "ATTENZIONE: Il lotto risulta notarizzato sul database ma non è presente alcun record sullo smart contract blockchain.",
-                        lotto,
-                        caseificio,
-                        hashDbRicalcolato,
-                        null,
-                        null,
-                        null,
-                        networkMode,
-                        explorerTxUrl
-                );
-            }
-
-            Instant timestampOnChain = toInstantOrNull(onChain.timestamp());
-            boolean hashCoincide = hashDbRicalcolato.equalsIgnoreCase(onChain.hashDati());
-
-            if (hashCoincide) {
-                return buildResponse(
-                        true,
-                        STATO_AUTHENTIC,
-                        "Prodotto autentico e certificato: l'impronta SHA-256 calcolata dai dati corrisponde esattamente a quella immutabile su blockchain.",
-                        lotto,
-                        caseificio,
-                        hashDbRicalcolato,
-                        onChain.hashDati(),
-                        timestampOnChain,
-                        onChain.produttore(),
-                        networkMode,
-                        explorerTxUrl
-                );
-            }
-
+        if (!onChain.produttore().equalsIgnoreCase(walletProduttore)) {
             return buildResponse(
-                    false,
+                    STATO_TAMPERED,
+                    "ATTENZIONE: il lotto è stato registrato su blockchain da un indirizzo diverso dal wallet del produttore dichiarato.",
+                    lotto,
+                    onChain
+            );
+        }
+
+        if (!hashService.calcolaHashLotto(lotto).equalsIgnoreCase(onChain.hashDati())) {
+            return buildResponse(
                     STATO_TAMPERED,
                     "ATTENZIONE: Manomissione o discrepanza rilevata! L'impronta SHA-256 ricalcolata dal database non corrisponde all'hash immutabile registrato su blockchain.",
                     lotto,
-                    caseificio,
-                    hashDbRicalcolato,
-                    onChain.hashDati(),
-                    timestampOnChain,
-                    onChain.produttore(),
-                    networkMode,
-                    explorerTxUrl
-            );
-        } catch (BlockchainUnavailableException ex) {
-            return buildResponse(
-                    false,
-                    STATO_RPC_UNAVAILABLE,
-                    "Nodo blockchain temporaneamente non raggiungibile in lettura: impossibile completare la verifica crittografica on-chain in questo momento.",
-                    lotto,
-                    caseificio,
-                    hashDbRicalcolato,
-                    null,
-                    null,
-                    null,
-                    networkMode,
-                    explorerTxUrl
+                    onChain
             );
         }
+
+        return buildResponse(
+                STATO_AUTHENTIC,
+                "Prodotto autentico e certificato: l'impronta SHA-256 calcolata dai dati corrisponde esattamente a quella immutabile su blockchain.",
+                lotto,
+                onChain
+        );
     }
 
-    private VerificaPubblicaResponse buildResponse(boolean autentico,
-                                                   String statoVerifica,
+    private String messaggioRecordAssente() {
+        String messaggio = "ATTENZIONE: Il lotto risulta notarizzato sul database ma non è presente alcun record sullo smart contract blockchain.";
+        return blockchainProperties.isRealMode()
+                ? messaggio
+                : messaggio + " Modalità demo: il registro simulato si azzera a ogni riavvio del server.";
+    }
+
+    /**
+     * Compone la risposta pubblica. onChain è null quando il record non esiste o il nodo non risponde.
+     * Ragione sociale e località sono quelle copiate nel lotto e coperte dall'hash, non quelle attuali del profilo.
+     */
+    private VerificaPubblicaResponse buildResponse(String statoVerifica,
                                                    String messaggio,
                                                    Lotto lotto,
-                                                   Caseificio caseificio,
-                                                   String hashDbRicalcolato,
-                                                   String hashOnChain,
-                                                   Instant timestampOnChain,
-                                                   String produttoreOnChain,
-                                                   String networkMode,
-                                                   String explorerTxUrl) {
+                                                   OnChainLottoRecord onChain) {
+        Caseificio caseificio = lotto.getCaseificio();
         return new VerificaPubblicaResponse(
-                autentico,
+                STATO_AUTHENTIC.equals(statoVerifica),
                 statoVerifica,
                 messaggio,
                 lotto.getCodiceLotto(),
@@ -158,17 +124,18 @@ public class VerificaService {
                 lotto.getDataProduzione(),
                 lotto.getQuantitaKg(),
                 lotto.getNote(),
-                caseificio.getRagioneSociale(),
-                caseificio.getLocalita(),
+                lotto.getProduttoreRagioneSociale(),
+                lotto.getProduttoreLocalita(),
                 caseificio.getPianoSaas(),
                 caseificio.getWalletAddress(),
-                hashDbRicalcolato,
-                hashOnChain,
+                hashService.costruisciStringaCanonica(lotto),
+                hashService.calcolaHashLotto(lotto),
+                onChain == null ? null : onChain.hashDati(),
                 lotto.getTxHash(),
-                timestampOnChain,
-                produttoreOnChain,
-                networkMode,
-                explorerTxUrl
+                onChain == null ? null : toInstantOrNull(onChain.timestamp()),
+                onChain == null ? null : onChain.produttore(),
+                blockchainProperties.getNetworkMode(),
+                buildExplorerTxUrl(lotto.getTxHash())
         );
     }
 

@@ -28,10 +28,10 @@ import org.web3j.tx.response.PollingTransactionReceiptProcessor;
 import org.web3j.utils.Numeric;
 
 import java.io.IOException;
-import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Client Java basato sulle API standard Web3j per interagire con lo smart contract CheeseChainRegistry.sol
@@ -48,7 +48,7 @@ public class CheeseChainRegistryContract {
     /**
      * Invoca la funzione write registraLotto(string,bytes32) firmando con le credenziali del caseificio.
      */
-    public NotarizzazioneOnChainResult registraLotto(Web3j web3j,
+    public RicevutaRegistrazione registraLotto(Web3j web3j,
                                                      Credentials credentials,
                                                      long chainId,
                                                      String contractAddress,
@@ -66,6 +66,7 @@ public class CheeseChainRegistryContract {
         );
         String encodedFunction = FunctionEncoder.encode(function);
 
+        String txHash = null;
         try {
             BigInteger gasPrice = resolveGasPrice(web3j);
             RawTransactionManager txManager = new RawTransactionManager(web3j, credentials, chainId);
@@ -85,7 +86,8 @@ public class CheeseChainRegistryContract {
 
             PollingTransactionReceiptProcessor receiptProcessor =
                     new PollingTransactionReceiptProcessor(web3j, POLLING_INTERVAL_MS, POLLING_ATTEMPTS);
-            TransactionReceipt receipt = receiptProcessor.waitForTransactionReceipt(sendTx.getTransactionHash());
+            txHash = sendTx.getTransactionHash();
+            TransactionReceipt receipt = receiptProcessor.waitForTransactionReceipt(txHash);
 
             if (!receipt.isStatusOK()) {
                 throw new BlockchainUnavailableException(
@@ -93,19 +95,22 @@ public class CheeseChainRegistryContract {
                 );
             }
 
-            return new NotarizzazioneOnChainResult(receipt.getTransactionHash(), receipt.getGasUsed(), null);
+            return toRicevuta(receipt);
         } catch (BlockchainUnavailableException e) {
             throw e;
         } catch (IOException | TransactionException | RuntimeException e) {
-            throw new BlockchainUnavailableException("Nodo blockchain RPC non raggiungibile o timeout transazione", e);
+            // txHash valorizzato = transazione inviata ma ricevuta non arrivata in tempo: potrebbe essere minata più tardi
+            throw new BlockchainUnavailableException("Nodo blockchain RPC non raggiungibile o timeout transazione", e, txHash);
         }
     }
 
     /**
      * Verifica il saldo ETH/MATIC del wallet custodial del caseificio e, se insufficiente,
      * esegue un piccolo top-up dal wallet sponsor per coprire il gas (NFR-U1).
+     * synchronized: i top-up partono tutti dallo stesso wallet, quindi vanno eseguiti uno alla volta
+     * per non usare due volte lo stesso nonce e non finanziare due volte lo stesso caseificio.
      */
-    public void topUpGasIfNeeded(Web3j web3j,
+    public synchronized void topUpGasIfNeeded(Web3j web3j,
                                  long chainId,
                                  Credentials sponsorCredentials,
                                  String targetWalletAddress) {
@@ -156,13 +161,16 @@ public class CheeseChainRegistryContract {
     }
 
     /**
-     * Invoca la funzione view getLottoHash(string) sullo smart contract CheeseChainRegistry.
+     * Invoca la funzione view getLottoHash(address,string) sullo smart contract CheeseChainRegistry.
      */
     @SuppressWarnings("rawtypes")
-    public OnChainLottoRecord getLottoHash(Web3j web3j, String contractAddress, String codiceLotto) {
+    public OnChainLottoRecord getLottoHash(Web3j web3j,
+                                           String contractAddress,
+                                           String produttore,
+                                           String codiceLotto) {
         Function function = new Function(
                 "getLottoHash",
-                List.of(new Utf8String(codiceLotto)),
+                List.of(new Address(produttore), new Utf8String(codiceLotto)),
                 List.of(
                         new TypeReference<Bytes32>() {},
                         new TypeReference<Uint256>() {},
@@ -192,15 +200,51 @@ public class CheeseChainRegistryContract {
             byte[] hashBytes = (byte[]) decoded.get(0).getValue();
             String hashHex = Numeric.toHexStringNoPrefix(hashBytes);
             BigInteger timestamp = (BigInteger) decoded.get(1).getValue();
-            String produttore = (String) decoded.get(2).getValue();
+            String firmatario = (String) decoded.get(2).getValue();
             Boolean exists = (Boolean) decoded.get(3).getValue();
 
-            return new OnChainLottoRecord(hashHex, timestamp, produttore, Boolean.TRUE.equals(exists));
+            return new OnChainLottoRecord(hashHex, timestamp, firmatario, Boolean.TRUE.equals(exists));
         } catch (BlockchainUnavailableException e) {
             throw e;
         } catch (IOException | RuntimeException e) {
             throw new BlockchainUnavailableException("Nodo blockchain RPC non raggiungibile in lettura", e);
         }
+    }
+
+    /**
+     * Legge la ricevuta di una transazione già inviata; vuota se non è ancora stata minata.
+     */
+    public Optional<RicevutaRegistrazione> leggiRicevuta(Web3j web3j, String txHash) {
+        try {
+            return web3j.ethGetTransactionReceipt(txHash).send()
+                    .getTransactionReceipt()
+                    .map(this::toRicevuta);
+        } catch (IOException | RuntimeException e) {
+            throw new BlockchainUnavailableException("Impossibile leggere la ricevuta della transazione", e);
+        }
+    }
+
+    /**
+     * Indica se una transazione già inviata è ancora in coda sul nodo (nota ma non inserita in un blocco).
+     */
+    public boolean isTransazioneInCoda(Web3j web3j, String txHash) {
+        try {
+            return web3j.ethGetTransactionByHash(txHash).send()
+                    .getTransaction()
+                    .map(tx -> tx.getBlockHash() == null)
+                    .orElse(false);
+        } catch (IOException | RuntimeException e) {
+            throw new BlockchainUnavailableException("Impossibile leggere lo stato della transazione", e);
+        }
+    }
+
+    private RicevutaRegistrazione toRicevuta(TransactionReceipt receipt) {
+        String prezzo = receipt.getEffectiveGasPrice();
+        return new RicevutaRegistrazione(
+                receipt.getTransactionHash(),
+                receipt.getGasUsed(),
+                prezzo == null ? null : Numeric.decodeQuantity(prezzo)
+        );
     }
 
     private BigInteger resolveGasPrice(Web3j web3j) throws IOException {
@@ -213,17 +257,17 @@ public class CheeseChainRegistryContract {
     }
 
     /**
-     * Esito della transazione di notarizzazione on-chain.
+     * Dati della ricevuta di una transazione confermata: prezzoGasWei è il prezzo realmente pagato per unità di gas.
      */
-    public record NotarizzazioneOnChainResult(
+    public record RicevutaRegistrazione(
             String txHash,
             BigInteger gasUsed,
-            BigDecimal gasCostEur
+            BigInteger prezzoGasWei
     ) {
     }
 
     /**
-     * Record restituito dalla lettura getLottoHash(string) sullo smart contract.
+     * Record restituito dalla lettura getLottoHash(address,string) sullo smart contract.
      */
     public record OnChainLottoRecord(
             String hashDati,

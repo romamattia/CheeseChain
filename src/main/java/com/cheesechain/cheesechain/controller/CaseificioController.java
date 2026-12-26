@@ -1,6 +1,7 @@
 package com.cheesechain.cheesechain.controller;
 
 import com.cheesechain.cheesechain.dto.CaseificioProfileResponse;
+import com.cheesechain.cheesechain.dto.UpdateAnagraficaRequest;
 import com.cheesechain.cheesechain.dto.UpdatePianoRequest;
 import com.cheesechain.cheesechain.service.CaseificioService;
 import jakarta.validation.Valid;
@@ -26,6 +27,13 @@ public class CaseificioController {
     @GetMapping("/me")
     public ResponseEntity<CaseificioProfileResponse> getProfilo(Authentication authentication) {
         return ResponseEntity.ok(caseificioService.getProfilo(authentication.getName()));
+    }
+
+    @PutMapping("/me")
+    public ResponseEntity<CaseificioProfileResponse> aggiornaAnagrafica(
+            Authentication authentication,
+            @Valid @RequestBody UpdateAnagraficaRequest request) {
+        return ResponseEntity.ok(caseificioService.aggiornaAnagrafica(authentication.getName(), request));
     }
 
     @PutMapping("/piano")

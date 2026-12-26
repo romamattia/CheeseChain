@@ -14,16 +14,19 @@ import com.cheesechain.cheesechain.service.KmsService;
 import com.cheesechain.cheesechain.service.TotpService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.cheesechain.cheesechain.support.OrologioDiTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -37,6 +40,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@Import(OrologioDiTest.Config.class)
 class AuthAndCaseificioIntegrationTest {
 
     @Autowired
@@ -56,6 +60,9 @@ class AuthAndCaseificioIntegrationTest {
 
     @Autowired
     private TotpService totpService;
+
+    @Autowired
+    private OrologioDiTest orologio;
 
     @Autowired
     private KmsService kmsService;
@@ -107,13 +114,14 @@ class AuthAndCaseificioIntegrationTest {
                 .codiceLotto("LOTTO-2026-TEST-01")
                 .tipoFormaggio("Burrata Pugliese")
                 .dataProduzione(LocalDate.now())
-                .quantitaKg(25.0)
+                .quantitaKg(new BigDecimal("25.0"))
+                .produttoreRagioneSociale("Caseificio Valle d'Itria")
                 .dataHashSha256("b".repeat(64))
                 .caseificio(persisted)
                 .build());
 
         // Login con codice TOTP valido
-        String validTotpCode = totpService.generateCurrentCode(totpSecret);
+        String validTotpCode = orologio.prossimoCodice(totpService, totpSecret);
         LoginRequest loginReq = new LoginRequest("info@valleditria.it", "PasswordSicura2026!", validTotpCode);
 
         MvcResult loginResult = mockMvc.perform(post("/api/auth/login")
@@ -201,7 +209,8 @@ class AuthAndCaseificioIntegrationTest {
                 .andExpect(status().isCreated());
 
         Caseificio saved = caseificioRepository.findByEmail("murgia@caseificio.it").orElseThrow();
-        String validCode = totpService.generateCurrentCode(saved.getTotpSecret());
+        String validCode = orologio.prossimoCodice(
+                totpService, kmsService.decryptTotpSecret(saved.getTotpSecret()));
         String wrongCode = validCode.equals("000000") ? "999999" : "000000";
 
         LoginRequest badTotpLogin = new LoginRequest("murgia@caseificio.it", "PasswordSicura2026!", wrongCode);

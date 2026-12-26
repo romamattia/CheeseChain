@@ -4,16 +4,18 @@ import com.cheesechain.cheesechain.model.Caseificio;
 import com.cheesechain.cheesechain.model.Lotto;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class HashServiceTest {
 
     private final HashService hashService = new HashService();
 
-    private Lotto buildSampleLotto(Double quantitaKg, String note, String tipoFormaggio) {
+    private Lotto buildSampleLotto(double quantitaKg, String note, String tipoFormaggio) {
         Caseificio caseificio = Caseificio.builder()
                 .id(7L)
                 .ragioneSociale("Caseificio Test")
@@ -25,8 +27,10 @@ class HashServiceTest {
                 .codiceLotto("LOTTO-2026-001")
                 .tipoFormaggio(tipoFormaggio)
                 .dataProduzione(LocalDate.of(2026, 11, 30))
-                .quantitaKg(quantitaKg)
+                .quantitaKg(BigDecimal.valueOf(quantitaKg))
                 .note(note)
+                .produttoreRagioneSociale("Caseificio Test")
+                .produttoreLocalita("Bari")
                 .caseificio(caseificio)
                 .build();
     }
@@ -47,7 +51,7 @@ class HashServiceTest {
                 .isEqualTo(hashNoteVuote);
 
         assertThat(hashService.costruisciStringaCanonica(lottoConNoteNull))
-                .isEqualTo("LOTTO-2026-001|Burrata Pugliese|2026-11-30|45.50||7");
+                .isEqualTo("CHEESECHAIN-v2|14:LOTTO-2026-001|16:Burrata Pugliese|10:2026-11-30|5:45.50|0:|15:Caseificio Test|4:Bari|1:7");
     }
 
     @Test
@@ -64,7 +68,7 @@ class HashServiceTest {
             String canonicalUs = hashService.costruisciStringaCanonica(lottoUs);
             String hashUs = hashService.calcolaHashLotto(lottoUs);
 
-            assertThat(canonicalItaly).isEqualTo("LOTTO-2026-001|Mozzarella DOP|2026-11-30|12.50|Latte crudo|7");
+            assertThat(canonicalItaly).isEqualTo("CHEESECHAIN-v2|14:LOTTO-2026-001|14:Mozzarella DOP|10:2026-11-30|5:12.50|11:Latte crudo|15:Caseificio Test|4:Bari|1:7");
             assertThat(canonicalItaly).isEqualTo(canonicalUs);
             assertThat(hashItaly).isEqualTo(hashUs);
         } finally {
@@ -82,5 +86,20 @@ class HashServiceTest {
 
         assertThat(hashOriginale).isNotEqualTo(hashModificato);
         assertThat(hashModificato).hasSize(64).matches("[0-9a-f]{64}");
+    }
+
+    @Test
+    void separatoreDentroUnCampoNonCreaCollisioni() {
+        Lotto a = buildSampleLotto(10, "b|c", "a");
+        Lotto b = buildSampleLotto(10, "c", "a|b");
+
+        assertThat(hashService.calcolaHashLotto(a)).isNotEqualTo(hashService.calcolaHashLotto(b));
+    }
+
+    @Test
+    void quantitaConPiuDiDueDecimaliNonVieneArrotondataInSilenzio() {
+        Lotto lotto = buildSampleLotto(10.001, null, "Burrata");
+
+        assertThatThrownBy(() -> hashService.calcolaHashLotto(lotto)).isInstanceOf(ArithmeticException.class);
     }
 }

@@ -10,6 +10,7 @@ target/
 .idea/
 *.iml
 .vscode/
+.claude/
 .classpath
 .project
 .settings/
@@ -21,6 +22,9 @@ src/main/resources/application-local.properties
 src/main/resources/application-local.yml
 *.key
 *.pem
+
+# Materiale di consegna (relazione, UML), non versionato
+_audit_finale/
 
 # Solidity cache
 cache/

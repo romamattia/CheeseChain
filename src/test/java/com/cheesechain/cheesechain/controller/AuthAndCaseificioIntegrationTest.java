@@ -256,5 +256,18 @@ class AuthAndCaseificioIntegrationTest {
                 .andExpect(jsonPath("$.fieldErrors.ragioneSociale").isNotEmpty())
                 .andExpect(jsonPath("$.fieldErrors.email").isNotEmpty())
                 .andExpect(jsonPath("$.fieldErrors.password").isNotEmpty());
+
+        // BCrypt accetta al massimo 72 byte: 73 caratteri vanno rifiutati, 72 accettati
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new RegisterRequest(
+                                "Caseificio Lungo", "lungo@caseificio.it", "a".repeat(73), null, null))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.password").isNotEmpty());
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new RegisterRequest(
+                                "Caseificio Lungo", "lungo@caseificio.it", "a".repeat(72), null, null))))
+                .andExpect(status().isCreated());
     }
 }

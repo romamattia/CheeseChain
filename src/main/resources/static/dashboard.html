@@ -613,7 +613,12 @@
         const retryModal = new bootstrap.Modal(document.getElementById("retryModal"));
 
         const now = new Date();
-        document.getElementById("lotto-data").value = now.toISOString().slice(0, 10);
+        // Data locale: toISOString() usa UTC e poco dopo mezzanotte proporrebbe il giorno precedente
+        document.getElementById("lotto-data").value = [
+            now.getFullYear(),
+            String(now.getMonth() + 1).padStart(2, "0"),
+            String(now.getDate()).padStart(2, "0")
+        ].join("-");
         document.getElementById("report-mese").value = String(now.getMonth() + 1);
         document.getElementById("report-anno").value = String(now.getFullYear());
 
@@ -1216,7 +1221,8 @@
                     body: JSON.stringify(payload)
                 });
 
-                if (resp.status === 201) {
+                // 201 = appena notarizzato; 200 = il record era già on-chain e lo stato è stato allineato
+                if (resp.status === 201 || resp.status === 200) {
                     const created = await resp.json();
                     showAlert(feedback, "success", created.messaggio || "Lotto notarizzato con successo su blockchain!");
                     document.getElementById("lotto-totp").value = "";

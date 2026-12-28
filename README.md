@@ -2,7 +2,7 @@
 
 **Corso di Ingegneria del Software — Gruppo 62 (Macro-tema: Blockchain)**  
 **Autori:** Mattia Roma, Federico Tanzarella  
-**Stato del progetto:** Sviluppo di M4 completato; aggiornamento dei diagrammi UML e fase W5 in corso (Dicembre 2026)  
+**Stato del progetto:** MVP completo e verificato (83 test automatici su 83); milestone M4 raggiunta, W5/M5 in consegna (30 Dicembre 2026)  
 **Case Study:** Applicazione su caseificio artigianale reale
 
 ---
@@ -118,26 +118,26 @@ Le scelte progettuali e la roadmap di scalabilità sono supportate dall'analisi 
 1. **Casino et al. (2021)** — *Blockchain-based food supply chain traceability: a case study in the dairy sector*, International Journal of Production Research. *(Prevenzione frodi, richiamo lotti, Oracle Problem e framework QR).*
 2. **Varavallo et al. (2022)** — *Traceability Platform Based on Green Blockchain: An Application Case Study in Dairy Supply Chain*, Sustainability (MDPI). *(Caso reale Fontina DOP, sostenibilità economica delle Gas Fees per PMI tramite architetture Green Blockchain — Algorand nello studio di riferimento).*
 3. **Khanna et al. (2022)** — *Blockchain-Enabled Supply Chain platform for Indian Dairy Industry: Safety and Traceability*, Foods, 11(17), 2716. *(Architettura a strati e Smart Contract per trasparenza trustless).*
-4. **MATEC Web of Conferences (2022)** — *Research on the whole chain traceability system of dairy products*. *(Consortium Blockchain come modello di scale-up per consorzi locali).*
-5. **Miranda & Shukla (2025)** — *Blockchain-based smart dairy supply chain: Catching the momentum for digital transformation*, Asian Journal of Management and Commerce, 6(1), 502–514. *(Caso Amul, inefficienza delle etichette cartacee, ecosistema EVM).*
+4. **Zhang et al. (2022)** — *Research on the whole chain traceability system of dairy products based on consortium blockchain*, MATEC Web of Conferences, 355, 02038. *(Consortium Blockchain come modello di scale-up per consorzi locali).*
+5. **Kumar & Kumar (2025)** — *Blockchain-based smart dairy supply chain: catching the momentum for digital transformation*, Journal of Agribusiness in Developing and Emerging Economies, 15(2), 225–248, [doi:10.1108/JADEE-07-2022-0141](https://doi.org/10.1108/JADEE-07-2022-0141). *(Indagine sull'industria lattiero-casearia indiana: effetto positivo della blockchain sulle prestazioni della filiera).*
 6. **Bosona & Gebresenbet (2023)** — *The Role of Blockchain Technology in Promoting Traceability Systems in Agri-Food Production and Supply Chains*. *(Sensori wireless WSN e IoT per ancoraggio fisico-digitale).*
-7. **Serrano-Torres et al. (2025)** — *Transformation of the Dairy Supply Chain Through Artificial Intelligence: A Systematic Review*, Sustainability, 17(00982). *(Biosensori IoT e AI per controllo preventivo qualità latte).*
+7. **Serrano-Torres et al. (2025)** — *Transformation of the Dairy Supply Chain Through Artificial Intelligence: A Systematic Review*, Sustainability, 17(3), 982. *(Biosensori IoT e AI per controllo preventivo qualità latte).*
 8. **Melissari et al. (2024)** — *Experiences Using Ethereum and Quorum Blockchain Smart Contracts in Dairy Production*, Journal of Sensor and Actuator Networks, 13(1), 6. *(Caso Feta DOP, architettura dual-chain e tracciabilità end-to-end multi-attore).*
 
 ---
 
 ## 7. Pianificazione (WBS) e Stato di Avanzamento
 
-Il progetto segue un processo ibrido **Water-Scrum-Fall** su 12 settimane lavorative (**1° Ottobre – 30 Dicembre 2026**) con team di 2 sviluppatori (**Dev 1:** Backend, Solidity, Web3j, KMS; **Dev 2:** PostgreSQL, Frontend B2B/B2C, QA/Case Study).
+Il progetto segue un processo ibrido **Water-Scrum-Fall** su 12 settimane lavorative (**1° Ottobre – 30 Dicembre 2026**) con team di 2 sviluppatori (**Dev 1:** Backend Core, Solidity, Web3j, KMS/2FA, test automatici; **Dev 2:** PostgreSQL, API REST e anagrafiche, Frontend B2B/B2C, QA/Case Study).
 
 | Macro-fase | Periodo | Attività principali | Stato a fine Dicembre |
 | :--- | :--- | :--- | :--- |
 | **W1 — Avvio e Analisi Preliminare** | S1–S2 (Ott) | Analisi dominio, requisiti preliminari, ricerca iniziale e stack (`M1`) | Completata |
-| **W2 — Progettazione Core e Setup** | S3–S4 (Ott) | Schema PostgreSQL, contratti API REST, Git, CI, Testnet (`M2`) | Completata |
+| **W2 — Progettazione Core e Setup** | S3–S4 (Ott) | Schema PostgreSQL e contratti API REST; setup Git, prototipo v0, ambiente Java/DB e Ganache (`M2`) | Completata |
 | **W3 — Sviluppo Iterativo (Sprint 1–2)** | S5–S8 (Nov) | Smart Contract Solidity, API Java, Dashboard B2B, Verifica B2C, connettore Web3j (`M3`) | Completata |
 | **W4 — Consegne Documentali Intermedie** | S6–S8 (Nov) | *Stato dell'Arte* (8/11), *Requisiti di Sistema* (18/11), *Gantt e Analisi dei Costi* (29/11) | Completata |
-| **W3.5 — Sprint 3** | S9–S10 (30/11–13/12) | Integrazione completa B2B/B2C, KMS/2FA, Gas Fees, piani SaaS e diagrammi **UML** definitivi (`M4`) | Codice completato, UML in aggiornamento |
-| **W5 — Validazione, Collaudo e Chiusura** | S11–S12 (14–30/12) | Test di sistema, **collaudo sul campo nel caseificio pilota**, bug fixing, documentazione finale (`M5`) | In corso |
+| **W3.5 — Sprint 3** | S9–S10 (30/11–13/12) | Riscrittura modulare, CI GitHub Actions, integrazione completa B2B/B2C, KMS/2FA, Gas Fees, piani SaaS e diagrammi **UML** (`M4`) | Completata |
+| **W5 — Validazione, Collaudo e Chiusura** | S11–S12 (14–30/12) | Suite di 83 test e CI, audit interno di sicurezza con remediation, collaudo end-to-end su Ganache e PostgreSQL 16, relazione finale, slide e video demo (`M5`, 30/12) | In consegna |
 
 ---
 

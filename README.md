@@ -208,7 +208,6 @@ CheeseChain/
 │   │           ├── dashboard.html               # Dashboard B2B (notarizzazione, QR, retry RPC, report Gas Fees, piani SaaS, audit)
 │   │           └── verifica.html                # Interfaccia B2C mobile-first (verifica matematica hash DB vs Blockchain)
 │   └── test/                                    # 83 test automatici (KMS, 2FA monouso, Auth/JWT, Lotti/Retry, Anti-Manomissione, Concorrenza, Report, QR)
-├── AGENTS.md                                    # Linee guida architetturali e vincoli di sviluppo
 ├── mvnw / mvnw.cmd                              # Maven Wrapper
 ├── pom.xml                                      # Dipendenze Maven (Spring Boot 3.4.5, Java 21, PostgreSQL, Web3j, ZXing, JJWT)
 └── README.md
